@@ -125,7 +125,7 @@ async fn launch() -> anyhow::Result<()> {
                 $app$(.service($service))*
             }
         }
-        let api_scope = register!(actix_web::Scope::new("/api/"),
+        let api_scope = register!(actix_web::Scope::new("/api"),
             //Auth
             rocket::index_post,
             rocket::logout_post,
