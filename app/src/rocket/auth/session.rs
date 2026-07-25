@@ -47,7 +47,7 @@ impl Session{
 
     pub fn get_cookie(&self) -> anyhow::Result<actix_web::cookie::Cookie<'static>> {
         let cookie = SessionCookie::from(self);
-        let json = match serde_json::to_vec(&cookie) {
+        let out = match serde_json::to_vec(&cookie) {
             Ok(v) => v,
             Err(err) => {
 
@@ -55,22 +55,29 @@ impl Session{
                 anyhow::bail!("Error serializing cookie: {err}");
             }
         };
-        let mut out = Vec::new();
+        #[cfg(feature = "compress")]
+        let out = {
+            let old_out = out;
+            let mut out = Vec::new();
+            match flate2::read::GzEncoder::new(old_out.as_slice(), flate2::Compression::fast())
+                .read_to_end(&mut out)
+            {
+                Ok(_) => {},
+                Err(err) => {
 
-        match flate2::read::GzEncoder::new(json.as_slice(), flate2::Compression::fast())
-            .read_to_end(&mut out)
-        {
-            Ok(_) => {},
-            Err(err) => {
+                    log::error!("Error compressing cookie: {err}");
+                    anyhow::bail!("Error compressing cookie: {err}");
+                },
+            }
 
-                log::error!("Error compressing cookie: {err}");
-                anyhow::bail!("Error compressing cookie: {err}");
-            },
-        }
-        let out = data_encoding::BASE64URL.encode(out.as_slice());
+            out
+        };
+        let out = data_encoding::BASE64.encode(out.as_slice());
         let mut cookie = actix_web::cookie::Cookie::new("email", out);
         cookie.set_secure(true);
         cookie.set_http_only(true);
+        cookie.set_path("/");
+        cookie.set_expires(actix_web::cookie::time::OffsetDateTime::now_utc().saturating_add(actix_web::cookie::time::Duration::days(7)));
         Ok(cookie)
     }
 
@@ -83,11 +90,37 @@ pub async fn session_middleware(
     req: actix_web::dev::ServiceRequest,
     next: actix_web::middleware::Next<impl actix_web::body::MessageBody + 'static>,
 ) -> Result<actix_web::dev::ServiceResponse<impl actix_web::body::MessageBody>, actix_web::Error> {
+    let key = match req.app_data::<actix_web::web::Data<actix_web::cookie::Key>>() {
+        Some(key) => key,
+        None => return Err(actix_web::error::ErrorInternalServerError("Error in application configuration.").into()),
+    };
+
     let cookie = match req.cookie("email") {
         Some(cookie) => cookie,
         None => {
             req.extensions_mut().insert(None::<Session>);
             return next.call(req).await;
+        },
+    };
+
+    let jar = actix_web::cookie::CookieJar::new();
+    let mut rem_cookie = cookie.clone();
+    rem_cookie.make_removal();
+    let cookie = match jar.private(&**key).decrypt(cookie) {
+        Some(cookie) => cookie,
+        None => {
+            req.extensions_mut().insert(None::<Session>);
+            let mut next = next.call(req).await?;
+
+            match actix_web::http::header::HeaderValue::from_str(&rem_cookie.to_string())
+            {
+                Ok(cookie) => next.headers_mut().append(actix_web::http::header::SET_COOKIE, cookie),
+                Err(e) => {
+                    tracing::error!("Failed to set cookie header: error: {e}, cookie: {rem_cookie}");
+                }
+            }
+
+            return Ok(next);
         },
     };
 
@@ -98,22 +131,29 @@ pub async fn session_middleware(
         Ok(resp)
     };
     let email:SessionCookie = {
-        let bytes = match data_encoding::BASE64URL.decode(cookie.value().as_bytes()) {
+        let out = match data_encoding::BASE64.decode(cookie.value().as_bytes()) {
             Ok(v) => v,
             Err(err) => {
-                log::error!("Error decoding cookie from base64: {err}");
+                log::error!("Error decoding cookie from base64: error: {err}, data: {}", cookie.value());
 
                 return err_resp(next, req).await;
             },
         };
-        let mut out = Vec::new();
-        match flate2::bufread::GzDecoder::new(bytes.as_slice()).read_to_end(&mut out) {
-            Ok(_) => {},
-            Err(err) => {
-                log::error!("Error decompressing cookie: {err}");
-                return err_resp(next, req).await;
-            },
-        }
+
+        #[cfg(feature = "compress")]
+        let out = {
+            let old_out = out;
+            let mut out = Vec::new();
+            match flate2::bufread::GzDecoder::new(old_out.as_slice()).read_to_end(&mut out) {
+                Ok(_) => {},
+                Err(err) => {
+                    log::error!("Error decompressing cookie: {err}");
+                    return err_resp(next, req).await;
+                },
+            }
+
+            out
+        };
 
         match serde_json::from_slice(out.as_slice()) {
             Ok(v) => v,
