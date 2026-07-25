@@ -1,6 +1,5 @@
 use std::sync::Arc;
 use anyhow::Context;
-use base64::Engine;
 
 mod rocket;
 
@@ -114,7 +113,7 @@ async fn launch() -> anyhow::Result<()> {
 
     let secret = {
         let secret_string = std::env::var("ROCKET_SECRET").with_context(|| "Failed to find ROCKET_SECRET")?;
-        let secret = base64::engine::general_purpose::STANDARD.decode(secret_string.as_bytes())?;
+        let secret = data_encoding::BASE64.decode(secret_string.as_bytes())?;
         drop(secret_string);
         let secret = actix_web::cookie::Key::try_from(secret.as_slice()).with_context(|| "ROCKET_SECRET doesn't have exactly 64 bytes of random key info?")?;
         Arc::new(secret)
@@ -142,7 +141,7 @@ async fn launch() -> anyhow::Result<()> {
             rocket::admin_domain_accounts_delete_post,
             rocket::admin_domain_accounts_restore_post,
             //Domain Email Account Settings
-            rocket::admin_domain_account_delete,
+            rocket::admin_domain_account_disable,
             rocket::admin_domain_account_email_put,
             rocket::admin_domain_account_password_put,
             rocket::admin_domain_account_user_permission_put,

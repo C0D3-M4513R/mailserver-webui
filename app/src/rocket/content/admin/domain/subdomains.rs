@@ -118,8 +118,7 @@ WHERE $1 = ANY(domains.super) AND domains.deleted = true"#, permissions.domain_i
     let new_subdomain = if permissions.admin() || permissions.create_subdomain() {
         let domain = if domain == SPECIAL_ROOT_DOMAIN_NAME { String::new() } else { format!(".{domain}") };
         format!(r#"<h2>Create new Subdomain:</h2>
-<form method="POST" action="/api/admin/{domain}/subdomains">
-    <input type="hidden" name="_method" value="PUT" />
+<form method="POST" action="/api/admin/{domain}/subdomains/create">
     <label>Name: <a><input type="text" pattern="[a-zA-Z0-9]+" name="name" />{domain}</a></label>
     <input type="submit" value="Add Subdomain" />
 </form>"#)
@@ -135,7 +134,7 @@ WHERE $1 = ANY(domains.super) AND domains.deleted = true"#, permissions.domain_i
 {new_subdomain}
 <table><tr><td>
 <h2>Existing Subdomains:</h2>
-<form method="POST" action="/api/admin/{domain}/subdomains">
+<form method="POST" action="/api/admin/{domain}/subdomains/disable">
 <input type="hidden" name="_method" value="DELETE" />
 <input type="submit" value="Disable Selected Subdomains" />
     <table>

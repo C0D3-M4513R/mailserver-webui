@@ -12,7 +12,7 @@ pub use api::{
     admin_domain_accounts_delete,
     admin_domain_accounts_delete_post,
     admin_domain_accounts_restore_post,
-    admin_domain_account_delete,
+    admin_domain_account_disable,
     admin_domain_account_email_put,
     admin_domain_account_password_put,
     admin_domain_account_user_permission_put,

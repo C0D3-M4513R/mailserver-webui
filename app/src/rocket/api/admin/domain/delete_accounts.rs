@@ -19,8 +19,8 @@ mod private {
     }
 }
 
-#[actix_web::post("/admin/<domain>/accounts/<_>/delete")]
-pub async fn admin_domain_account_delete(
+#[actix_web::post("/admin/<domain>/accounts/<data>/disable")]
+pub async fn admin_domain_account_disable(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: String,
     data: ::actix_web::web::Form<private::AccountId>

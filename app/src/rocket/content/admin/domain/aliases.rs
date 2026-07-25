@@ -77,7 +77,10 @@ WHERE $1 = ANY(domains.domain_owner) OR perms.admin OR perms.list_accounts
                     let id = v.id;
                     let username = v.username;
                     format!(r#"<option value="{id}">{username}</option>"#)
-                }).reduce(|a,b|format!("{a}{b}"))
+                }).reduce(|mut a,b|{
+                    a.push_str(&b);
+                    a
+                })
                     .unwrap_or_default()
             },
             Err(err) => {
@@ -100,9 +103,9 @@ WHERE $1 = ANY(domains.domain_owner) OR perms.admin OR perms.list_accounts
     };
 
     let delete = if permissions.admin() || permissions.delete_accounts(){
-        format!(r#"<button type="submit" formaction="/api/admin/{domain}/aliases/delete">Delete Selected Aliases</button>"#)
+        format_args!(r#"<button type="submit" formaction="/api/admin/{domain}/aliases/delete">Delete Selected Aliases</button>"#)
     } else {
-        String::new()
+        format_args!("")
     };
     let header = domain_linklist(&session, &domain);
     let error = error.unwrap_or("");
@@ -112,7 +115,7 @@ WHERE $1 = ANY(domains.domain_owner) OR perms.admin OR perms.list_accounts
 {new_account}
 <h2>Existing Aliases:</h2>
 <p>Emails, that are sent to a Source-Email will be redirected to the Target-Email. Also the Target-Email can send as the Source-Email.</p>
-<form method="POST"  action="/api/admin/{domain}/aliases">
+<form method="POST">
 {delete}
     <table>
         <tr>

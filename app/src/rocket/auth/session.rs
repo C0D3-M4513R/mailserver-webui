@@ -1,7 +1,6 @@
 use std::fmt::Formatter;
 use std::io::Read;
 use actix_web::HttpMessage;
-use base64::Engine;
 use crate::{get_db, WEBMAIL_DOMAIN};
 
 pub use crate::rocket::auth::permissions::{Permission, UserPermission};
@@ -68,7 +67,7 @@ impl Session{
                 anyhow::bail!("Error compressing cookie: {err}");
             },
         }
-        let out = base64::engine::general_purpose::URL_SAFE.encode(out.as_slice());
+        let out = data_encoding::BASE64URL.encode(out.as_slice());
         let mut cookie = actix_web::cookie::Cookie::new("email", out);
         cookie.set_secure(true);
         cookie.set_http_only(true);
@@ -99,8 +98,7 @@ pub async fn session_middleware(
         Ok(resp)
     };
     let email:SessionCookie = {
-        use base64::Engine;
-        let bytes = match base64::engine::general_purpose::URL_SAFE.decode(cookie.value().as_bytes()) {
+        let bytes = match data_encoding::BASE64URL.decode(cookie.value().as_bytes()) {
             Ok(v) => v,
             Err(err) => {
                 log::error!("Error decoding cookie from base64: {err}");

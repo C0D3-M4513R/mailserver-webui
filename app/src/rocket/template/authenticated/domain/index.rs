@@ -61,9 +61,8 @@ impl DkimKey {
         }
     }
     pub fn to_dns_value(&self) -> String {
-        use base64::Engine;
         match self {
-            Self::RSA(rsa) => format!(r#""v=DKIM1; k=rsa; p={}""#, base64::engine::general_purpose::STANDARD.encode(rsa.as_slice())),
+            Self::RSA(rsa) => format!(r#""v=DKIM1; k=rsa; p={}""#, data_encoding::BASE64.encode(rsa.as_slice())),
         }
     }
 }
