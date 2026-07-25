@@ -189,7 +189,7 @@ async fn launch() -> anyhow::Result<()> {
             match systemd::daemon::listen_fds(false) {
                 Err(err) => {
                     tracing::error!("Failed to get info for already bound systemd socket. Falling back to manually allocated socket: {err}");
-                    server = server.bind_uds("server.sock")?
+                    server = server.bind_uds("server.sock").with_context(||"Failed to bind to server.sock")?
                 },
                 Ok(v) => {
                     use anyhow::Context;
@@ -206,20 +206,19 @@ async fn launch() -> anyhow::Result<()> {
                     }
                     if !has_socket {
                         tracing::error!("No already bound systemd socket were passed. Falling back to manually allocated socket");
-                        server = server.bind_uds("server.sock")?;
+                        server = server.bind_uds("server.sock").with_context(||"Failed to bind to server.sock")?;
                     }
                 }
             }
             server
         };
         #[cfg(not(feature= "systemd-socket"))]
-        let server = server.bind_uds("server.sock")?;
+        let server = server.bind_uds("server.sock").with_context(||"Failed to bind to server.sock")?;
         server
     };
 
     #[cfg(any(not(unix), not(feature = "socket")))]
-    let server = server.bind((core::net::IpAddr::V4(core::net::Ipv4Addr::LOCALHOST), 8080))?;
-    let server = server.bind((core::net::IpAddr::V4(core::net::Ipv4Addr::LOCALHOST), 8080))?;
+    let server = server.bind((core::net::IpAddr::V4(core::net::Ipv4Addr::LOCALHOST), 8080)).with_context(||"Failed to bind to 127.0.0.1:8080")?;
 
     server.run().await?;
 
