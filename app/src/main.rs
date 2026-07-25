@@ -112,10 +112,10 @@ async fn launch() -> anyhow::Result<()> {
 
 
     let secret = {
-        let secret_string = std::env::var("ROCKET_SECRET").with_context(|| "Failed to find ROCKET_SECRET")?;
+        let secret_string = std::env::var("ROCKET_SECRET_KEY").with_context(|| "Failed to find ROCKET_SECRET_KEY")?;
         let secret = data_encoding::BASE64.decode(secret_string.as_bytes())?;
         drop(secret_string);
-        let secret = actix_web::cookie::Key::try_from(secret.as_slice()).with_context(|| "ROCKET_SECRET doesn't have exactly 64 bytes of random key info?")?;
+        let secret = actix_web::cookie::Key::try_from(secret.as_slice()).with_context(|| "ROCKET_SECRET_KEY doesn't have exactly 64 bytes of random key info?")?;
         Arc::new(secret)
     };
 
