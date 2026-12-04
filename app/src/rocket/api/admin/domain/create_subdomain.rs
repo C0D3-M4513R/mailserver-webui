@@ -12,12 +12,13 @@ mod private{
     }
 }
 
-#[actix_web::post("/admin/<domain>/subdomains/create")]
+#[actix_web::post("/admin/{domain}/subdomains/create")]
 pub async fn admin_domain_subdomains_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
+    domain: actix_web::web::Path<String>,
     data: actix_web::web::Form<private::CreateSubdomain>,
 ) -> Return {
+    let domain = domain.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,

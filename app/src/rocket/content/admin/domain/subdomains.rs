@@ -6,8 +6,9 @@ use crate::rocket::auth::session::Session;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
 use crate::SPECIAL_ROOT_DOMAIN_NAME;
 
-#[actix_web::get("/admin/<domain>/subdomains")]
-pub async fn admin_domain_subdomains_get(session_ref: actix_web::web::ReqData<Option<Session>>, domain: String) -> Return {
+#[actix_web::get("/admin/{domain}/subdomains")]
+pub async fn admin_domain_subdomains_get(session_ref: actix_web::web::ReqData<Option<Session>>, domain: actix_web::web::Path<String>) -> Return {
+    let domain = domain.into_inner();
     admin_domain_subdomains_get_impl(&*session_ref, domain, None).await
 }
 

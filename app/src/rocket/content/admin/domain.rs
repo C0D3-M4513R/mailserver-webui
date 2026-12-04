@@ -90,8 +90,9 @@ fn domain_linklist(session: &Session, domain: &str) -> String {
         "#
     )
 }
-#[actix_web::get("/admin/<domain>")]
-pub async fn admin_domain_get(session_ref: actix_web::web::ReqData<Option<Session>>, domain: String) -> Return {
+#[actix_web::get("/admin/{domain}/")]
+pub async fn admin_domain_get(session_ref: actix_web::web::ReqData<Option<Session>>, path:actix_web::web::Path<String>) -> Return {
+    let domain = path.into_inner();
     let session = match &*session_ref {
         None => return Return::redirect_to_value(actix_web::http::header::HeaderValue::from_static("/")),
         Some(v) => v,

@@ -2,6 +2,7 @@ use std::sync::Arc;
 use anyhow::Context;
 
 mod rocket;
+pub mod serialization;
 
 //noinspection RsReplaceMatchExpr - unwrap_or is not a const_fn.
 macro_rules! const_env {

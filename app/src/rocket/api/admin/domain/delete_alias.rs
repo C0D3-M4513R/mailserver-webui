@@ -7,29 +7,39 @@ use crate::rocket::template::authenticated::domain_base::DomainBase;
 
 mod private {
     use std::collections::HashMap;
+    use crate::serialization::map::{map_struct, HashMapField};
 
-    #[derive(Debug, serde::Deserialize, serde::Serialize)]
+    #[derive(Debug, serde::Deserialize)]
     pub struct DeleteAliases {
-        pub aliases: HashMap<i64, bool>,
+        #[serde(flatten, deserialize_with = "crate::serialization::map::deserialize_hash_map_field")]
+        pub aliases: Aliases,
+    }
+
+    map_struct!(Aliases, "aliases", i64, bool);
+    impl Aliases {
+        pub fn get_enabled_ids(&self) -> impl Iterator<Item = i64> + use<'_> {
+            self.iter().filter_map(|(k, v)|if *v {Some(*k)} else {None})
+        }
     }
 }
 
-#[actix_web::post("/admin/<domain>/aliases/delete")]
+#[actix_web::post("/admin/{domain}/aliases/delete")]
 pub async fn admin_domain_aliases_delete(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
+    domain: actix_web::web::Path<String>,
     data: ::actix_web::web::Form<private::DeleteAliases>,
 ) -> Return {
+    let domain = domain.into_inner();
     let ret = Return::redirect_to(format!("/admin/{domain}/aliases"));
     admin_domain_aliases_delete_impl(&*session_ref, domain, data, ret).await
 }
-#[actix_web::post("/admin/<domain>/accounts/<account_name>/aliases/delete")]
+#[actix_web::post("/admin/{domain}/accounts/{account_name}/aliases/delete")]
 pub async fn admin_domain_account_aliases_delete(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
-    account_name: String,
+    path: actix_web::web::Path<(String, String)>,
     data: ::actix_web::web::Form<private::DeleteAliases>,
 ) -> Return {
+    let (domain, account_name) = path.into_inner();
     let ret = Return::redirect_to(format!("/admin/{domain}/accounts/{account_name}"));
     admin_domain_aliases_delete_impl(&*session_ref, domain, data, ret).await
 }
@@ -63,7 +73,7 @@ async fn admin_domain_aliases_delete_impl(
     });
 
     let pool = crate::get_db().await;
-    let alias_ids = data.into_inner().aliases.into_iter().filter_map(|(k, v)|if v {Some(k)} else {None}).collect::<Vec<_>>();
+    let alias_ids = data.into_inner().aliases.get_enabled_ids().collect::<Vec<_>>();
     match sqlx::query!(r#"SELECT delete_alias($1, $2) as id"#,
         &alias_ids,
         session.get_user_id()

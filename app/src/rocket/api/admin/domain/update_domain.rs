@@ -18,8 +18,13 @@ mod private{
     }
 }
 
-#[actix_web::post("/admin/<domain>/name")]
-pub async fn admin_domain_name_put(session_ref: actix_web::web::ReqData<Option<Session>>, domain: String, data: actix_web::web::Form<private::RenameSubdomain>) -> Return {
+#[actix_web::post("/admin/{domain}/name")]
+pub async fn admin_domain_name_put(
+    session_ref: actix_web::web::ReqData<Option<Session>>,
+    domain: actix_web::web::Path<String>,
+    data: actix_web::web::Form<private::RenameSubdomain>
+) -> Return {
+    let domain = domain.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,
@@ -61,9 +66,14 @@ pub async fn admin_domain_name_put(session_ref: actix_web::web::ReqData<Option<S
 
     Return::redirect_to_value(actix_web::http::header::HeaderValue::from_static("/admin"))
 }
-#[actix_web::post("/admin/<domain>/accepts_email")]
+#[actix_web::post("/admin/{domain}/accepts_email")]
 #[allow(non_snake_case)]
-pub async fn admin_domain__accepts_email__put(session_ref: actix_web::web::ReqData<Option<Session>>, domain: String, data: actix_web::web::Form<private::AcceptsEmail>) -> Return {
+pub async fn admin_domain__accepts_email__put(
+    session_ref: actix_web::web::ReqData<Option<Session>>,
+    domain: actix_web::web::Path<String>,
+    data: actix_web::web::Form<private::AcceptsEmail>
+) -> Return {
+    let domain = domain.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,
@@ -101,12 +111,13 @@ pub async fn admin_domain__accepts_email__put(session_ref: actix_web::web::ReqDa
 }
 
 
-#[actix_web::post("/admin/<domain>/permissions")]
+#[actix_web::post("/admin/{domain}/permissions")]
 pub async fn admin_domain_permissions_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
+    domain: actix_web::web::Path<String>,
     data: actix_web::web::Form<UpdatePermissions>
 ) -> Return {
+    let domain = domain.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,

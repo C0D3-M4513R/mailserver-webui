@@ -25,10 +25,10 @@ pub(super) mod private{
 #[actix_web::post("/admin/<domain>/accounts/<user_name>/email")]
 pub async fn admin_domain_account_email_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
-    user_name: String,
+    path: actix_web::web::Path<(String, String)>,
     data: actix_web::web::Form<private::UpdateAccountEmail>
 ) -> Return {
+    let (domain, user_name) = path.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,
@@ -72,13 +72,13 @@ pub async fn admin_domain_account_email_put(
 
     Return::redirect_to(format!("/admin/{domain}/accounts/{}", data.email))
 }
-#[actix_web::post("/admin/<domain>/accounts/<user_name>/user_permission")]
+#[actix_web::post("/admin/{domain}/accounts/{user_name}/user_permission")]
 pub async fn admin_domain_account_user_permission_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
-    user_name: String,
+    path: actix_web::web::Path<(String, String)>,
     data: actix_web::web::Form<private::UpdateUserPermissions>,
 ) -> Return {
+    let (domain, user_name) = path.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,
@@ -120,13 +120,13 @@ pub async fn admin_domain_account_user_permission_put(
 
     Return::redirect_to(format!("/admin/{domain}/accounts/{user_name}"))
 }
-#[actix_web::post("/admin/<domain>/accounts/<user_name>/password")]
+#[actix_web::post("/admin/{domain}/accounts/{user_name}/password")]
 pub async fn admin_domain_account_password_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
-    user_name: String,
+    path: actix_web::web::Path<(String, String)>,
     data: actix_web::web::Form<private::UpdateAccountPassword>,
 ) -> Return {
+    let (domain, user_name) = path.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,
@@ -159,13 +159,13 @@ pub async fn admin_domain_account_password_put(
 }
 
 
-#[actix_web::post("/admin/<domain>/accounts/<user_name>/permissions")]
+#[actix_web::post("/admin/{domain}/accounts/{user_name}/permissions")]
 pub async fn admin_domain_account_permissions_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
-    user_name: String,
+    path: actix_web::web::Path<(String, String)>,
     data: actix_web::web::Form<UpdatePermissions>,
 ) -> Return {
+    let (domain, user_name) = path.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,

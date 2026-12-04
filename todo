@@ -1,0 +1,5 @@
+domain rename redirects to wrong page
+allow adding dkim keys
+allow deleting dkim keys
+allow setting dkim keys active-ness
+allow generating dkim keys

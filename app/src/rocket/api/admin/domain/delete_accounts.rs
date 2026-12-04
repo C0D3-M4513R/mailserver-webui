@@ -7,35 +7,41 @@ use crate::rocket::template::authenticated::domain_base::DomainBase;
 
 mod private {
     use std::collections::HashMap;
-
-    #[derive(Debug, serde::Deserialize, serde::Serialize)]
-    pub struct AccountId {
-        pub id: i64
+    use crate::serialization::map::{map_struct, HashMapField};
+    
+    #[derive(Debug, serde::Deserialize)]
+    pub struct AccountSelection {
+        #[serde(flatten, deserialize_with = "crate::serialization::map::deserialize_hash_map_field")]
+        pub accounts: Accounts,
     }
 
-    #[derive(Debug, serde::Deserialize, serde::Serialize)]
-    pub struct AccountSelection {
-        pub accounts: HashMap<i64, bool>,
+    map_struct!(Accounts, "accounts", i64, bool);
+    impl Accounts {
+        pub fn get_enabled_ids(&self) -> impl Iterator<Item = i64> + use<'_> {
+            self.iter().filter_map(|(k, v)|if *v {Some(*k)} else {None})
+        }
     }
 }
 
-#[actix_web::post("/admin/<domain>/accounts/<data>/disable")]
+
+#[actix_web::post("/admin/{domain}/accounts/{data}/disable")]
 pub async fn admin_domain_account_disable(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
-    data: ::actix_web::web::Form<private::AccountId>
+    path: actix_web::web::Path<(String, i64)>,
 ) -> Return {
-    let mut accounts = std::collections::HashMap::with_capacity(1);
-    accounts.insert(data.id, true);
+    let (domain, account) = path.into_inner();
+    let mut accounts = private::Accounts::default();
+    accounts.insert(account, true);
     admin_domain_accounts_delete_impl(&*session_ref, domain, ::actix_web::web::Form(private::AccountSelection {accounts})).await
 }
 
-#[actix_web::post("/admin/<domain>/accounts/disable")]
+#[actix_web::post("/admin/{domain}/accounts/disable")]
 pub async fn admin_domain_accounts_delete(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
+    domain: actix_web::web::Path<String>,
     data: ::actix_web::web::Form<private::AccountSelection>
 ) -> Return {
+    let domain = domain.into_inner();
     admin_domain_accounts_delete_impl(&*session_ref, domain, data).await
 }
 
@@ -67,7 +73,7 @@ pub async fn admin_domain_accounts_delete_impl(
     });
 
     let pool = crate::get_db().await;
-    let accounts = data.into_inner().accounts.into_iter().filter_map(|(k, v)|if v {Some(k)} else {None}).collect::<Vec<_>>();
+    let accounts = data.into_inner().accounts.get_enabled_ids().collect::<Vec<_>>();
     match sqlx::query!(r#"SELECT disable_users($1, $2) as id"#,
         &accounts,
         session.get_user_id()
@@ -95,12 +101,13 @@ pub async fn admin_domain_accounts_delete_impl(
 
 }
 
-#[actix_web::post("/admin/<domain>/accounts/delete")]
+#[actix_web::post("/admin/{domain}/accounts/delete")]
 pub async fn admin_domain_accounts_delete_post(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
+    domain: actix_web::web::Path<String>,
     data: ::actix_web::web::Form<private::AccountSelection>
 ) -> Return {
+    let domain = domain.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,
@@ -124,7 +131,7 @@ pub async fn admin_domain_accounts_delete_post(
     });
 
     let pool = crate::get_db().await;
-    let accounts = data.into_inner().accounts.into_iter().filter_map(|(k, v)|if v {Some(k)} else {None}).collect::<Vec<_>>();
+    let accounts = data.into_inner().accounts.get_enabled_ids().collect::<Vec<_>>();
     match sqlx::query!(r#"SELECT delete_users($1, $2) as id"#,
         &accounts,
         session.get_user_id()
@@ -150,12 +157,13 @@ pub async fn admin_domain_accounts_delete_post(
         }
     }
 }
-#[actix_web::post("/admin/<domain>/accounts/restore")]
+#[actix_web::post("/admin/{domain}/accounts/restore")]
 pub async fn admin_domain_accounts_restore_post(
     session_ref: actix_web::web::ReqData<Option<Session>>,
-    domain: String,
+    domain: actix_web::web::Path<String>,
     data: ::actix_web::web::Form<private::AccountSelection>
 ) -> Return {
+    let domain = domain.into_inner();
     let session = match &*session_ref {
         None => return unauth(domain).into(),
         Some(v) => v,
@@ -179,7 +187,7 @@ pub async fn admin_domain_accounts_restore_post(
     });
 
     let pool = crate::get_db().await;
-    let accounts = data.into_inner().accounts.into_iter().filter_map(|(k, v)|if v {Some(k)} else {None}).collect::<Vec<_>>();
+    let accounts = data.into_inner().accounts.get_enabled_ids().collect::<Vec<_>>();
     match sqlx::query!(r#"SELECT recover_users($1, $2) as id"#,
         &accounts,
         session.get_user_id()

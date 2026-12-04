@@ -6,8 +6,9 @@ use crate::rocket::response::Return;
 use crate::rocket::auth::session::Session;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
 
-#[actix_web::get("/admin/<domain>/accounts/<user_name>")]
-pub async fn admin_domain_account_get(session_ref: actix_web::web::ReqData<Option<Session>>, domain: String, user_name:String) -> Return {
+#[actix_web::get("/admin/{domain}/accounts/{user_name}")]
+pub async fn admin_domain_account_get(session_ref: actix_web::web::ReqData<Option<Session>>, path: actix_web::web::Path<(String, String)>) -> Return {
+    let (domain, user_name) = path.into_inner();
     admin_domain_account_get_impl(&*session_ref, domain, user_name, None).await
 }
 
