@@ -207,7 +207,7 @@ async fn launch() -> anyhow::Result<()> {
         #[cfg(feature = "systemd-socket")]
         let server = {
             let mut server = server;
-            match systemd::daemon::listen_fds(false) {
+            match systemd::daemon::listen_fds() {
                 Err(err) => {
                     tracing::error!("Failed to get info for already bound systemd socket. Falling back to manually allocated socket: {err}");
                     server = server
