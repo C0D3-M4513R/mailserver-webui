@@ -1,0 +1,444 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT\n    users.id AS \"id!\",\n    COALESCE(user_perm.self_change_password, true) AS \"self_change_password!\",\n    target_perms.admin, flat_perms.admin as \"current_admin!\",\n    target_perms.view_domain, flat_perms.view_domain as \"current_view_domain!\",\n    target_perms.modify_domain, flat_perms.modify_domain as \"current_modify_domain!\",\n    target_perms.list_subdomain, flat_perms.list_subdomain as \"current_list_subdomain!\",\n    target_perms.create_subdomain, flat_perms.create_subdomain as \"current_create_subdomain!\",\n    target_perms.delete_subdomain, flat_perms.delete_subdomain as \"current_delete_subdomain!\",\n    target_perms.list_accounts, flat_perms.list_accounts as \"current_list_accounts!\",\n    target_perms.create_accounts, flat_perms.create_accounts as \"current_create_accounts!\",\n    target_perms.modify_accounts, flat_perms.modify_accounts as \"current_modify_accounts!\",\n    target_perms.delete_accounts, flat_perms.delete_accounts as \"current_delete_accounts!\",\n    target_perms.list_deleted, flat_perms.list_deleted as \"current_list_deleted!\",\n    target_perms.undelete, flat_perms.undelete as \"current_undelete!\",\n    target_perms.list_alias, flat_perms.list_alias as \"current_list_alias!\",\n    target_perms.create_alias, flat_perms.create_alias as \"current_create_alias!\",\n    target_perms.delete_alias, flat_perms.delete_alias as \"current_delete_alias!\",\n    target_perms.list_permissions, flat_perms.list_permissions as \"current_list_permissions!\",\n    target_perms.manage_permissions, flat_perms.manage_permissions as \"current_manage_permissions!\"\nFROM virtual_users users\nLEFT JOIN web_domain_permissions target_perms ON target_perms.user_id = users.id AND target_perms.domain_id = users.domain_id\nLEFT JOIN user_permission user_perm ON users.id = user_perm.id\nJOIN domains ON domains.id = users.domain_id\nJOIN flattened_web_domain_permissions flat_perms ON flat_perms.domain_id = domains.super AND flat_perms.user_id = users.id\nWHERE users.email = $1 AND users.domain_id = $2\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "virtual_users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "self_change_password!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "admin",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "admin"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "current_admin!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "admin"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "view_domain",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "view_domain"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "current_view_domain!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "view_domain"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "modify_domain",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "modify_domain"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "current_modify_domain!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "modify_domain"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "list_subdomain",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "list_subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "current_list_subdomain!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "list_subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "create_subdomain",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "create_subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "current_create_subdomain!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "create_subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "delete_subdomain",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "delete_subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "current_delete_subdomain!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "delete_subdomain"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "list_accounts",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "list_accounts"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "current_list_accounts!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "list_accounts"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "create_accounts",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "create_accounts"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "current_create_accounts!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "create_accounts"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "modify_accounts",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "modify_accounts"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "current_modify_accounts!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "modify_accounts"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "delete_accounts",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "delete_accounts"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "current_delete_accounts!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "delete_accounts"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "list_deleted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "list_deleted"
+          }
+        }
+      },
+      {
+        "ordinal": 23,
+        "name": "current_list_deleted!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "list_deleted"
+          }
+        }
+      },
+      {
+        "ordinal": 24,
+        "name": "undelete",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "undelete"
+          }
+        }
+      },
+      {
+        "ordinal": 25,
+        "name": "current_undelete!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "undelete"
+          }
+        }
+      },
+      {
+        "ordinal": 26,
+        "name": "list_alias",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "list_alias"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
+        "name": "current_list_alias!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "list_alias"
+          }
+        }
+      },
+      {
+        "ordinal": 28,
+        "name": "create_alias",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "create_alias"
+          }
+        }
+      },
+      {
+        "ordinal": 29,
+        "name": "current_create_alias!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "create_alias"
+          }
+        }
+      },
+      {
+        "ordinal": 30,
+        "name": "delete_alias",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "delete_alias"
+          }
+        }
+      },
+      {
+        "ordinal": 31,
+        "name": "current_delete_alias!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "delete_alias"
+          }
+        }
+      },
+      {
+        "ordinal": 32,
+        "name": "list_permissions",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "list_permissions"
+          }
+        }
+      },
+      {
+        "ordinal": 33,
+        "name": "current_list_permissions!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "list_permissions"
+          }
+        }
+      },
+      {
+        "ordinal": 34,
+        "name": "manage_permissions",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "web_domain_permissions",
+            "name": "manage_permissions"
+          }
+        }
+      },
+      {
+        "ordinal": 35,
+        "name": "current_manage_permissions!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "flattened_web_domain_permissions",
+            "name": "manage_permissions"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true,
+      null,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "23cb23b60aec9098ff290fdfa9b00b40ae6aca78d736fe7e149e060bf60b1918"
+}
