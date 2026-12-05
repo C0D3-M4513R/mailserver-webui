@@ -61,6 +61,7 @@ impl Session {
         };
         #[cfg(feature = "compress")]
         let out = {
+            use std::io::Read;
             let old_out = out;
             let mut out = Vec::new();
             match flate2::read::GzEncoder::new(old_out.as_slice(), flate2::Compression::fast())
@@ -169,6 +170,7 @@ pub async fn session_middleware(
 
         #[cfg(feature = "compress")]
         let out = {
+            use std::io::Read;
             let old_out = out;
             let mut out = Vec::new();
             match flate2::bufread::GzDecoder::new(old_out.as_slice()).read_to_end(&mut out) {
