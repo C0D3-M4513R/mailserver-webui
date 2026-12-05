@@ -33,6 +33,7 @@
         commonBuildInputs = with pkgs; [
           pkg-config
           openssl
+          systemd
           libgcc
         ];
 

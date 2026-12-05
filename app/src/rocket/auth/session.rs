@@ -1,5 +1,4 @@
 use std::fmt::Formatter;
-use std::io::Read;
 use actix_web::HttpMessage;
 use crate::{get_db, WEBMAIL_DOMAIN};
 

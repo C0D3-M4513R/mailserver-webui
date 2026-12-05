@@ -53,7 +53,7 @@ impl DkimKey {
             const_oid::db::rfc5912::RSA_ENCRYPTION => {
                 use pkcs1::der::Decode;
                 Ok(Self::RSA(
-                    pkcs1::RsaPrivateKey::from_der(der.private_key.as_bytes()).map_err(|v|v.to_string())?
+                    pkcs1::RsaPrivateKeyRef::from_der(der.private_key.as_bytes()).map_err(|v|v.to_string())?
                         .public_key().to_der().map_err(|v|v.to_string())?
                 ))
             },

@@ -24,7 +24,7 @@ macro_rules! print_perm {
     (delete_alias) =>           {"Delete Alias: "};
     (list_permissions) =>       {"List Permissions: "};
     (manage_permissions) =>     {"Manage Permissions: "};
-    ($para:ident) =>            { stringify!($ident)};
+    ($para:ident) =>            { stringify!($para)};
 }
 macro_rules! get_bind {
     (@_impl, $lit:expr, $para:expr, $($param1:expr),+) => {{
@@ -219,7 +219,7 @@ pub struct OptPermission {
 }
 impl OptPermission{
     pub fn into_update_perms(self, target_user_id: i64) -> UpdatePermissions{
-        let mut users = HashMap::with_capacity(1);
+        let mut users = std::collections::HashMap::with_capacity(1);
         users.insert(target_user_id, Enabled{enabled: true, value:self});
         UpdatePermissions{
             users,
