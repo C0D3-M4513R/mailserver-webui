@@ -56,7 +56,7 @@
           buildInputs = with pkgs; [
           ] ++ commonBuildInputs;
 
-          buildFeatures = [ "compress" ];
+          buildFeatures = [ "compress" "socket" "systemd-socket" ];
 
           # Certain Rust tools won't work without this
           # This can also be fixed by using oxalica/rust-overlay and specifying the rust-src extension
