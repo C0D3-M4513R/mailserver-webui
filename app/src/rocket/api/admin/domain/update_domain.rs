@@ -162,7 +162,7 @@ pub async fn admin_domain__accepts_email__put(
 pub async fn admin_domain_permissions_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: actix_web::web::Form<UpdatePermissions>,
+    data: serde_qs::web::QsForm<UpdatePermissions>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {

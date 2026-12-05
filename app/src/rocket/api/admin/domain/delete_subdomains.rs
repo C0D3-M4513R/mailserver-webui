@@ -8,23 +8,17 @@ use crate::rocket::template::authenticated::domain_base::DomainBase;
 use std::collections::HashSet;
 
 mod private {
-    use crate::serialization::map::{map_struct, HashMapField};
     use std::collections::HashMap;
     use crate::serialization::boolean::Boolean;
 
     #[derive(Debug, serde::Deserialize)]
     pub struct SelectSubdomains {
-        #[serde(
-            flatten,
-            deserialize_with = "crate::serialization::map::deserialize_hash_map_field"
-        )]
-        pub domains: Domains,
+        pub domains: HashMap<i64, Boolean>,
     }
 
-    map_struct!(Domains, "domains", i64, Boolean);
-    impl Domains {
+    impl SelectSubdomains {
         pub fn get_enabled_ids(&self) -> impl Iterator<Item = i64> + use<'_> {
-            self.iter()
+            self.domains.iter()
                 .filter_map(|(k, v)| if **v { Some(*k) } else { None })
         }
     }
@@ -34,7 +28,7 @@ mod private {
 pub async fn admin_domain_subdomains_delete(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: ::actix_web::web::Form<private::SelectSubdomains>,
+    data: serde_qs::web::QsForm<private::SelectSubdomains>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {
@@ -72,7 +66,6 @@ pub async fn admin_domain_subdomains_delete(
     let pool = crate::get_db().await;
     let domains = data
         .into_inner()
-        .domains
         .get_enabled_ids()
         .collect::<Vec<_>>();
     match sqlx::query!(
@@ -108,7 +101,7 @@ pub async fn admin_domain_subdomains_delete(
 pub async fn admin_domain_subdomains_delete_post(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: ::actix_web::web::Form<private::SelectSubdomains>,
+    data: serde_qs::web::QsForm<private::SelectSubdomains>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {
@@ -145,8 +138,6 @@ pub async fn admin_domain_subdomains_delete_post(
 
     let pool = crate::get_db().await;
     let domains = data
-        .into_inner()
-        .domains
         .get_enabled_ids()
         .collect::<Vec<_>>();
     match sqlx::query!(
@@ -182,7 +173,7 @@ pub async fn admin_domain_subdomains_delete_post(
 pub async fn admin_domain_subdomains_recover_post(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: ::actix_web::web::Form<private::SelectSubdomains>,
+    data: serde_qs::web::QsForm<private::SelectSubdomains>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {
@@ -219,8 +210,6 @@ pub async fn admin_domain_subdomains_recover_post(
 
     let pool = crate::get_db().await;
     let domains = data
-        .into_inner()
-        .domains
         .get_enabled_ids()
         .collect::<Vec<_>>();
     match sqlx::query!(

@@ -247,12 +247,12 @@ impl Permission {
 
 #[derive(Debug, Default, Copy, Clone, serde::Serialize, serde::Deserialize)]
 pub struct OptPermission {
-    $($ident : Option<bool>,)*
+    $($ident : PermissionValue,)*
 }
 impl OptPermission{
     pub fn into_update_perms(self, target_user_id: i64) -> UpdatePermissions{
         let mut users = std::collections::HashMap::with_capacity(1);
-        users.insert(target_user_id, Enabled{enabled: true, value:self});
+        users.insert(target_user_id, Enabled{enabled: crate::serialization::boolean::Boolean(true), value:self});
         UpdatePermissions{
             users,
         }
@@ -261,6 +261,7 @@ impl OptPermission{
 
 #[derive(Debug, Default, Clone, serde::Deserialize, serde::Serialize)]
 pub struct UpdatePermissions{
+    #[serde(default)]
     pub users: HashMap<i64, Enabled<OptPermission>>,
 }
 impl UpdatePermissions {
@@ -272,9 +273,9 @@ impl UpdatePermissions {
         let mut user_id = Vec::with_capacity(self.users.len());
         $(let mut $ident = Vec::with_capacity(self.users.len());)+
         for (user_id_i, perms) in self.users.iter() {
-            if !perms.enabled { continue;}
+            if !*perms.enabled { continue;}
             user_id.push(*user_id_i);
-            $($ident.push(perms.value.$ident);)+
+            $($ident.push(Option::<bool>::from(perms.value.$ident));)+
         }
         if user_id.is_empty() {
             return Ok(0);

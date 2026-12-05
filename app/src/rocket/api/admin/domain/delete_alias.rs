@@ -6,23 +6,17 @@ use crate::rocket::template::authenticated::domain_base::DomainBase;
 use std::collections::HashSet;
 
 mod private {
-    use crate::serialization::map::{map_struct, HashMapField};
     use std::collections::HashMap;
     use crate::serialization::boolean::Boolean;
 
     #[derive(Debug, serde::Deserialize)]
     pub struct DeleteAliases {
-        #[serde(
-            flatten,
-            deserialize_with = "crate::serialization::map::deserialize_hash_map_field"
-        )]
-        pub aliases: Aliases,
+        pub aliases: HashMap<i64, Boolean>,
     }
 
-    map_struct!(Aliases, "aliases", i64, Boolean);
-    impl Aliases {
+    impl DeleteAliases {
         pub fn get_enabled_ids(&self) -> impl Iterator<Item = i64> + use<'_> {
-            self.iter()
+            self.aliases.iter()
                 .filter_map(|(k, v)| if **v { Some(*k) } else { None })
         }
     }
@@ -32,7 +26,7 @@ mod private {
 pub async fn admin_domain_aliases_delete(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: ::actix_web::web::Form<private::DeleteAliases>,
+    data: ::serde_qs::web::QsForm<private::DeleteAliases>,
 ) -> Return {
     let domain = domain.into_inner();
     let ret = Return::redirect_to(format!("/admin/{domain}/aliases"));
@@ -42,7 +36,7 @@ pub async fn admin_domain_aliases_delete(
 pub async fn admin_domain_account_aliases_delete(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     path: actix_web::web::Path<(String, String)>,
-    data: ::actix_web::web::Form<private::DeleteAliases>,
+    data: serde_qs::web::QsForm<private::DeleteAliases>,
 ) -> Return {
     let (domain, account_name) = path.into_inner();
     let ret = Return::redirect_to(format!("/admin/{domain}/accounts/{account_name}"));
@@ -52,7 +46,7 @@ pub async fn admin_domain_account_aliases_delete(
 async fn admin_domain_aliases_delete_impl(
     session_ref: &Option<Session>,
     domain: String,
-    data: ::actix_web::web::Form<private::DeleteAliases>,
+    data: serde_qs::web::QsForm<private::DeleteAliases>,
     success_redirect: Return,
 ) -> Return {
     let session = match session_ref {
@@ -89,8 +83,6 @@ async fn admin_domain_aliases_delete_impl(
 
     let pool = crate::get_db().await;
     let alias_ids = data
-        .into_inner()
-        .aliases
         .get_enabled_ids()
         .collect::<Vec<_>>();
     match sqlx::query!(

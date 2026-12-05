@@ -61,6 +61,9 @@ SELECT
     perms.create_accounts, COALESCE(flat_perms.create_accounts, false) as "current_create_accounts!",
     perms.modify_accounts, COALESCE(flat_perms.modify_accounts, false) as "current_modify_accounts!",
     perms.delete_accounts, COALESCE(flat_perms.delete_accounts, false) as "current_delete_accounts!",
+    perms.list_deleted, COALESCE(flat_perms.list_deleted, false) as "current_list_deleted!",
+    perms.undelete, COALESCE(flat_perms.undelete, false) as "current_undelete!",
+    perms.delete_disabled, COALESCE(flat_perms.delete_disabled, false) as "current_delete_disabled!",
     perms.list_alias, COALESCE(flat_perms.list_alias, false) as "current_list_alias!",
     perms.create_alias, COALESCE(flat_perms.create_alias, false) as "current_create_alias!",
     perms.delete_alias, COALESCE(flat_perms.delete_alias, false) as "current_delete_alias!",
@@ -86,21 +89,24 @@ WHERE domains.id = $1"#, permissions.domain_id())
                     let checked = if v.is_owner { "checked" } else { "" };
                     format!(r#"<input type="checkbox" {checked} disabled />"#)
                 };
-                let admin = format_value(               "",                  format!("users[{user_id}].value.admin"),              v.admin, v.current_admin,               p_manage_perm && (p_admin || permissions.admin()));
-                let view_domain = format_value(         "",            format!("users[{user_id}].value.view_domain"),        v.view_domain, v.current_view_domain,         p_manage_perm && (p_admin || permissions.view_domain()));
-                let modify_domain = format_value(         "",            format!("users[{user_id}].value.modify_domain"),  v.modify_domain, v.current_modify_domain,       p_manage_perm && (p_admin || permissions.modify_domain()));
-                let list_subdomain = format_value(      "",         format!("users[{user_id}].value.list_subdomain"),     v.list_subdomain, v.current_list_subdomain,      p_manage_perm && (p_admin || permissions.list_subdomain()));
-                let create_subdomain = format_value(    "",       format!("users[{user_id}].value.create_subdomain"),   v.create_subdomain, v.current_create_subdomain,    p_manage_perm && (p_admin || permissions.create_subdomain()));
-                let delete_subdomain = format_value(    "",       format!("users[{user_id}].value.delete_subdomain"),   v.delete_subdomain, v.current_delete_subdomain,    p_manage_perm && (p_admin || permissions.delete_subdomain()));
-                let list_accounts = format_value(       "",          format!("users[{user_id}].value.list_accounts"),      v.list_accounts, v.current_list_accounts,       p_manage_perm && (p_admin || permissions.list_accounts()));
-                let create_accounts = format_value(     "",        format!("users[{user_id}].value.create_accounts"),    v.create_accounts, v.current_create_accounts,     p_manage_perm && (p_admin || permissions.create_accounts()));
-                let modify_accounts = format_value(     "",        format!("users[{user_id}].value.modify_accounts"),    v.modify_accounts, v.current_modify_accounts,     p_manage_perm && (p_admin || permissions.modify_accounts()));
-                let delete_accounts = format_value(     "",        format!("users[{user_id}].value.delete_accounts"),    v.delete_accounts, v.current_delete_accounts,     p_manage_perm && (p_admin || permissions.delete_accounts()));
-                let list_alias = format_value(        "",           format!("users[{user_id}].value.list_alias"),             v.list_alias, v.current_list_alias,          p_manage_perm && (p_admin || permissions.list_alias()));
-                let create_alias = format_value(        "",           format!("users[{user_id}].value.create_alias"),       v.create_alias, v.current_create_alias,        p_manage_perm && (p_admin || permissions.create_alias()));
-                let delete_alias = format_value(        "",           format!("users[{user_id}].value.delete_alias"),       v.delete_alias, v.current_delete_alias,        p_manage_perm && (p_admin || permissions.delete_alias()));
-                let list_permissions = format_value(    "",       format!("users[{user_id}].value.list_permissions"),   v.list_permissions, v.current_list_permissions,    p_manage_perm && (p_admin || permissions.list_permissions()));
-                let manage_permissions = format_value(  "",     format!("users[{user_id}].value.manage_permissions"), v.manage_permissions, v.current_manage_permissions,  p_manage_perm && (p_admin || permissions.manage_permissions()));
+                let admin = format_value(               "",                  format!("users[{user_id}][value][admin]"),              v.admin, v.current_admin,               p_manage_perm && (p_admin || permissions.admin()));
+                let view_domain = format_value(         "",            format!("users[{user_id}][value][view_domain]"),        v.view_domain, v.current_view_domain,         p_manage_perm && (p_admin || permissions.view_domain()));
+                let modify_domain = format_value(         "",            format!("users[{user_id}][value][modify_domain]"),  v.modify_domain, v.current_modify_domain,       p_manage_perm && (p_admin || permissions.modify_domain()));
+                let list_subdomain = format_value(      "",         format!("users[{user_id}][value][list_subdomain]"),     v.list_subdomain, v.current_list_subdomain,      p_manage_perm && (p_admin || permissions.list_subdomain()));
+                let create_subdomain = format_value(    "",       format!("users[{user_id}][value][create_subdomain]"),   v.create_subdomain, v.current_create_subdomain,    p_manage_perm && (p_admin || permissions.create_subdomain()));
+                let delete_subdomain = format_value(    "",       format!("users[{user_id}][value][delete_subdomain]"),   v.delete_subdomain, v.current_delete_subdomain,    p_manage_perm && (p_admin || permissions.delete_subdomain()));
+                let list_accounts = format_value(       "",          format!("users[{user_id}][value][list_accounts]"),      v.list_accounts, v.current_list_accounts,       p_manage_perm && (p_admin || permissions.list_accounts()));
+                let create_accounts = format_value(     "",        format!("users[{user_id}][value][create_accounts]"),    v.create_accounts, v.current_create_accounts,     p_manage_perm && (p_admin || permissions.create_accounts()));
+                let modify_accounts = format_value(     "",        format!("users[{user_id}][value][modify_accounts]"),    v.modify_accounts, v.current_modify_accounts,     p_manage_perm && (p_admin || permissions.modify_accounts()));
+                let delete_accounts = format_value(     "",        format!("users[{user_id}][value][delete_accounts]"),    v.delete_accounts, v.current_delete_accounts,     p_manage_perm && (p_admin || permissions.delete_accounts()));
+                let list_deleted = format_value(       "",          format!("users[{user_id}][value][list_deleted]"),         v.list_deleted, v.current_list_deleted,        p_manage_perm && (p_admin || permissions.list_deleted()));
+                let undelete = format_value(           "",          format!("users[{user_id}][value][undelete]"),                 v.undelete, v.current_undelete,            p_manage_perm && (p_admin || permissions.undelete()));
+                let delete_disabled = format_value(    "",          format!("users[{user_id}][value][delete_disabled]"),   v.delete_disabled, v.current_delete_disabled,     p_manage_perm && (p_admin || permissions.delete_disabled()));
+                let list_alias = format_value(        "",           format!("users[{user_id}][value][list_alias]"),             v.list_alias, v.current_list_alias,          p_manage_perm && (p_admin || permissions.list_alias()));
+                let create_alias = format_value(        "",           format!("users[{user_id}][value][create_alias]"),       v.create_alias, v.current_create_alias,        p_manage_perm && (p_admin || permissions.create_alias()));
+                let delete_alias = format_value(        "",           format!("users[{user_id}][value][delete_alias]"),       v.delete_alias, v.current_delete_alias,        p_manage_perm && (p_admin || permissions.delete_alias()));
+                let list_permissions = format_value(    "",       format!("users[{user_id}][value][list_permissions]"),   v.list_permissions, v.current_list_permissions,    p_manage_perm && (p_admin || permissions.list_permissions()));
+                let manage_permissions = format_value(  "",     format!("users[{user_id}][value][manage_permissions]"), v.manage_permissions, v.current_manage_permissions,  p_manage_perm && (p_admin || permissions.manage_permissions()));
                 format!(r#"
     <td>{is_owner}</td>
     <td>{admin}</td>
@@ -113,6 +119,9 @@ WHERE domains.id = $1"#, permissions.domain_id())
     <td>{create_accounts}</td>
     <td>{modify_accounts}</td>
     <td>{delete_accounts}</td>
+    <td>{list_deleted}</td>
+    <td>{undelete}</td>
+    <td>{delete_disabled}</td>
     <td>{list_alias}</td>
     <td>{create_alias}</td>
     <td>{delete_alias}</td>
@@ -124,7 +133,7 @@ WHERE domains.id = $1"#, permissions.domain_id())
             };
             let email = v.email;
 
-            format!(r#"<tr><td><input class="account-select" type="checkbox" name="users[{user_id}].enabled" /></td><td>{email}@{name}</td>{list_permissions}</tr>"#)
+            format!(r#"<tr><td><input class="account-select" type="checkbox" name="users[{user_id}][enabled]" /></td><td>{email}@{name}</td>{list_permissions}</tr>"#)
         }).fold(String::new(), |a,b|format!("{a}{b}")),
         Err(err) => {
 
@@ -167,6 +176,8 @@ WHERE domains.id = $1"#, permissions.domain_id())
             <th>Create Accounts</th>
             <th>Modify Accounts</th>
             <th>Delete Accounts</th>
+            <th>List Deleted</th>
+            <th>Undelete</th>
             <th>List Alias</th>
             <th>Create Alias</th>
             <th>Delete Alias</th>
@@ -189,9 +200,9 @@ pub fn format_value(
     enabled: bool,
 ) -> String {
     let v_value = match value {
-        Some(true) => "true",
-        Some(false) => "false",
-        None => "null",
+        Some(true) => "True",
+        Some(false) => "False",
+        None => "Unset",
     };
     let extra_disabled = if enabled {
         String::new()
@@ -207,9 +218,9 @@ pub fn format_value(
     };
     format!(
         r#"{extra_disabled}<label>{display}<select name="{name}" {enabled} >
-    <option value="true" {v_true}>True</option>
-    <option value="false" {v_false}>False</option>
-    <option value="null" {v_null}>Inherited ({current})</option>
+    <option value="True" {v_true}>True</option>
+    <option value="False" {v_false}>False</option>
+    <option value="Unset" {v_null}>Inherited ({current})</option>
 </select></label>
             "#
     )

@@ -199,7 +199,7 @@ pub async fn admin_domain_account_password_put(
 pub async fn admin_domain_account_permissions_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     path: actix_web::web::Path<(String, String)>,
-    data: actix_web::web::Form<UpdatePermissions>,
+    data: serde_qs::web::QsForm<UpdatePermissions>,
 ) -> Return {
     let (domain, user_name) = path.into_inner();
     let session = match &*session_ref {

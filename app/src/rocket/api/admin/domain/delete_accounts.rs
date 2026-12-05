@@ -8,23 +8,17 @@ use crate::rocket::template::authenticated::domain_base::DomainBase;
 use std::collections::HashSet;
 
 mod private {
-    use crate::serialization::map::{map_struct, HashMapField};
     use std::collections::HashMap;
     use crate::serialization::boolean::Boolean;
 
-    #[derive(Debug, serde::Deserialize)]
+    #[derive(Debug, Default, serde::Deserialize)]
     pub struct AccountSelection {
-        #[serde(
-            flatten,
-            deserialize_with = "crate::serialization::map::deserialize_hash_map_field"
-        )]
-        pub accounts: Accounts,
+        pub accounts: HashMap<i64, Boolean>,
     }
 
-    map_struct!(Accounts, "accounts", i64, Boolean);
-    impl Accounts {
+    impl AccountSelection {
         pub fn get_enabled_ids(&self) -> impl Iterator<Item = i64> + use<'_> {
-            self.iter()
+            self.accounts.iter()
                 .filter_map(|(k, v)| if **v { Some(*k) } else { None })
         }
     }
@@ -36,12 +30,12 @@ pub async fn admin_domain_account_disable(
     path: actix_web::web::Path<(String, i64)>,
 ) -> Return {
     let (domain, account) = path.into_inner();
-    let mut accounts = private::Accounts::default();
-    accounts.insert(account, crate::serialization::boolean::Boolean(true));
+    let mut accounts = private::AccountSelection::default();
+    accounts.accounts.insert(account, crate::serialization::boolean::Boolean(true));
     admin_domain_accounts_delete_impl(
         &*session_ref,
         domain,
-        ::actix_web::web::Form(private::AccountSelection { accounts }),
+        serde_qs::web::QsForm(accounts),
     )
     .await
 }
@@ -50,7 +44,7 @@ pub async fn admin_domain_account_disable(
 pub async fn admin_domain_accounts_delete(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: ::actix_web::web::Form<private::AccountSelection>,
+    data: serde_qs::web::QsForm<private::AccountSelection>,
 ) -> Return {
     let domain = domain.into_inner();
     admin_domain_accounts_delete_impl(&*session_ref, domain, data).await
@@ -59,7 +53,7 @@ pub async fn admin_domain_accounts_delete(
 pub async fn admin_domain_accounts_delete_impl(
     session: &Option<Session>,
     domain: String,
-    data: ::actix_web::web::Form<private::AccountSelection>,
+    data: ::serde_qs::web::QsForm<private::AccountSelection>,
 ) -> Return {
     let session = match session {
         None => return unauth(domain).into(),
@@ -95,8 +89,6 @@ pub async fn admin_domain_accounts_delete_impl(
 
     let pool = crate::get_db().await;
     let accounts = data
-        .into_inner()
-        .accounts
         .get_enabled_ids()
         .collect::<Vec<_>>();
     match sqlx::query!(
@@ -133,7 +125,7 @@ pub async fn admin_domain_accounts_delete_impl(
 pub async fn admin_domain_accounts_delete_post(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: ::actix_web::web::Form<private::AccountSelection>,
+    data: serde_qs::web::QsForm<private::AccountSelection>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {
@@ -170,8 +162,6 @@ pub async fn admin_domain_accounts_delete_post(
 
     let pool = crate::get_db().await;
     let accounts = data
-        .into_inner()
-        .accounts
         .get_enabled_ids()
         .collect::<Vec<_>>();
     match sqlx::query!(
@@ -207,7 +197,7 @@ pub async fn admin_domain_accounts_delete_post(
 pub async fn admin_domain_accounts_restore_post(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: ::actix_web::web::Form<private::AccountSelection>,
+    data: serde_qs::web::QsForm<private::AccountSelection>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {
@@ -244,8 +234,6 @@ pub async fn admin_domain_accounts_restore_post(
 
     let pool = crate::get_db().await;
     let accounts = data
-        .into_inner()
-        .accounts
         .get_enabled_ids()
         .collect::<Vec<_>>();
     match sqlx::query!(
