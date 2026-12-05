@@ -94,7 +94,7 @@ fn domain_linklist(session: &Session, domain: &str) -> String {
         "#
     )
 }
-#[actix_web::get("/admin/{domain}/")]
+#[actix_web::get("/admin/{domain}")]
 pub async fn admin_domain_get(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     path: actix_web::web::Path<String>,

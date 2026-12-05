@@ -1,4 +1,5 @@
 use serde::{Deserialize, Deserializer};
+#[derive(serde::Serialize, Default, Copy, Clone, Ord, PartialOrd, Eq, PartialEq, Hash, Debug)]
 #[repr(transparent)]
 pub struct Boolean(pub bool);
 impl std::ops::Deref for Boolean {

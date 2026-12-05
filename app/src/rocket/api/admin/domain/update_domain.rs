@@ -11,13 +11,16 @@ use crate::rocket::response::Return;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
 
 mod private {
+    use crate::serialization::boolean::Boolean;
+
     #[derive(serde::Deserialize, serde::Serialize)]
     pub struct RenameSubdomain {
         pub name: String,
     }
     #[derive(serde::Deserialize, serde::Serialize)]
     pub struct AcceptsEmail {
-        pub accepts_email: bool,
+        #[serde(default)]
+        pub accepts_email: Boolean,
     }
 }
 
@@ -126,7 +129,7 @@ pub async fn admin_domain__accepts_email__put(
     match sqlx::query!(
         "SELECT change_domain_accepts_email($1, $2, $3) as id",
         permission.domain_id(),
-        data.accepts_email,
+        data.accepts_email.0,
         session.get_user_id()
     )
     .fetch_optional(&pool)

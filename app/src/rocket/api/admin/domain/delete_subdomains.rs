@@ -10,6 +10,7 @@ use std::collections::HashSet;
 mod private {
     use crate::serialization::map::{map_struct, HashMapField};
     use std::collections::HashMap;
+    use crate::serialization::boolean::Boolean;
 
     #[derive(Debug, serde::Deserialize)]
     pub struct SelectSubdomains {
@@ -20,11 +21,11 @@ mod private {
         pub domains: Domains,
     }
 
-    map_struct!(Domains, "domains", i64, bool);
+    map_struct!(Domains, "domains", i64, Boolean);
     impl Domains {
         pub fn get_enabled_ids(&self) -> impl Iterator<Item = i64> + use<'_> {
             self.iter()
-                .filter_map(|(k, v)| if *v { Some(*k) } else { None })
+                .filter_map(|(k, v)| if **v { Some(*k) } else { None })
         }
     }
 }

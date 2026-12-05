@@ -10,6 +10,7 @@ use std::collections::HashSet;
 mod private {
     use crate::serialization::map::{map_struct, HashMapField};
     use std::collections::HashMap;
+    use crate::serialization::boolean::Boolean;
 
     #[derive(Debug, serde::Deserialize)]
     pub struct AccountSelection {
@@ -20,11 +21,11 @@ mod private {
         pub accounts: Accounts,
     }
 
-    map_struct!(Accounts, "accounts", i64, bool);
+    map_struct!(Accounts, "accounts", i64, Boolean);
     impl Accounts {
         pub fn get_enabled_ids(&self) -> impl Iterator<Item = i64> + use<'_> {
             self.iter()
-                .filter_map(|(k, v)| if *v { Some(*k) } else { None })
+                .filter_map(|(k, v)| if **v { Some(*k) } else { None })
         }
     }
 }
@@ -36,7 +37,7 @@ pub async fn admin_domain_account_disable(
 ) -> Return {
     let (domain, account) = path.into_inner();
     let mut accounts = private::Accounts::default();
-    accounts.insert(account, true);
+    accounts.insert(account, crate::serialization::boolean::Boolean(true));
     admin_domain_accounts_delete_impl(
         &*session_ref,
         domain,

@@ -11,6 +11,8 @@ use crate::rocket::response::Return;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
 
 pub(super) mod private {
+    use crate::serialization::boolean::Boolean;
+
     #[derive(serde::Deserialize, serde::Serialize)]
     pub struct UpdateAccountEmail {
         pub email: String,
@@ -21,7 +23,8 @@ pub(super) mod private {
     }
     #[derive(serde::Deserialize, serde::Serialize)]
     pub struct UpdateUserPermissions {
-        pub self_change_password: bool,
+        #[serde(default)]
+        pub self_change_password: Boolean,
     }
 }
 
@@ -125,7 +128,7 @@ pub async fn admin_domain_account_user_permission_put(
                   users.email = $1 AND users.domain_id = $2
     ) AS input ON user_permission.id = input.id
     WHEN MATCHED THEN UPDATE SET self_change_password = input.self_change_password
-    WHEN NOT MATCHED THEN INSERT (id, self_change_password) VALUES (input.id, input.self_change_password)", user_name, permission.domain_id(), self_user_id, self_change_password).execute(&pool).await {
+    WHEN NOT MATCHED THEN INSERT (id, self_change_password) VALUES (input.id, input.self_change_password)", user_name, permission.domain_id(), self_user_id, self_change_password.0).execute(&pool).await {
         Ok(_) => {  },
         Err(err) => {
             log::error!("Error creating account: {err}");
