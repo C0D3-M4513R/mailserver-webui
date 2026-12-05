@@ -1,35 +1,44 @@
-use std::borrow::Cow;
+use crate::rocket::auth::session::Session;
 use crate::rocket::content::admin::domain::{domain_linklist, template, unauth};
 use crate::rocket::messages::{DATABASE_ERROR, LIST_ACCOUNT_NO_PERM};
 use crate::rocket::response::Return;
-use crate::rocket::auth::session::Session;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
+use std::borrow::Cow;
 
 #[actix_web::get("/admin/{domain}/aliases")]
-pub async fn admin_domain_aliases_get(session_ref: actix_web::web::ReqData<Option<Session>>, domain: actix_web::web::Path<String>) -> Return {
+pub async fn admin_domain_aliases_get(
+    session_ref: actix_web::web::ReqData<Option<Session>>,
+    domain: actix_web::web::Path<String>,
+) -> Return {
     let domain = domain.into_inner();
     admin_domain_aliases_get_impl(&*session_ref, domain, None).await
 }
 
-pub(in crate::rocket) async fn admin_domain_aliases_get_impl(session: &Option<Session>, domain: String, error: Option<&str>) -> Return {
+pub(in crate::rocket) async fn admin_domain_aliases_get_impl(
+    session: &Option<Session>,
+    domain: String,
+    error: Option<&str>,
+) -> Return {
     let session = match session {
         None => return unauth(domain).into(),
         Some(v) => v,
     };
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: LIST_ACCOUNT_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: LIST_ACCOUNT_NO_PERM,
+            },
+        )
+    };
     let permissions = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
     };
 
     if !permissions.admin() {
-        if
-        !permissions.view_domain() ||
-            !permissions.list_alias()
-        {
+        if !permissions.view_domain() || !permissions.list_alias() {
             return no_perm(domain.into()).into();
         }
     }
@@ -91,20 +100,24 @@ WHERE $1 = ANY(domains.domain_owner) OR perms.admin OR perms.list_accounts
                 OPTION_DB_ERROR.to_string()
             }
         };
-        let has_err = if has_err { "disabled" } else {""};
+        let has_err = if has_err { "disabled" } else { "" };
 
-        format!(r#"<h2>Create new Alias:</h2>
+        format!(
+            r#"<h2>Create new Alias:</h2>
 <form method="POST" action="/api/admin/{domain}/aliases/create">
     <label>Source: <a></a><input type="text" name="source" pattern="[a-zA-Z0-9\(\)\*\,\-\.\[\]\_]+" {has_err}/>@{domain}</a></label><br>
     <label>Target: <a><select name="user" {has_err}>{destination}</select></label><br>
     <input type="submit" value="Add Alias" {has_err} />
-</form>"#)
+</form>"#
+        )
     } else {
         String::new()
     };
 
-    let delete = if permissions.admin() || permissions.delete_accounts(){
-        format_args!(r#"<button type="submit" formaction="/api/admin/{domain}/aliases/delete">Delete Selected Aliases</button>"#)
+    let delete = if permissions.admin() || permissions.delete_accounts() {
+        format_args!(
+            r#"<button type="submit" formaction="/api/admin/{domain}/aliases/delete">Delete Selected Aliases</button>"#
+        )
     } else {
         format_args!("")
     };

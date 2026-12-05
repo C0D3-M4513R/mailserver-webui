@@ -17,7 +17,7 @@ impl std::ops::DerefMut for Boolean {
 impl<'de> Deserialize<'de> for Boolean {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
-        D: Deserializer<'de>
+        D: Deserializer<'de>,
     {
         struct BooleanVisitor;
         impl serde::de::Visitor<'_> for BooleanVisitor {

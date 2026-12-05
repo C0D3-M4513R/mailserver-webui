@@ -1,35 +1,45 @@
-use std::borrow::Cow;
-use crate::rocket::content::admin::domain::{domain_linklist, template, unauth};
+use crate::rocket::auth::session::Session;
 use crate::rocket::content::admin::domain::permissions::format_value;
+use crate::rocket::content::admin::domain::{domain_linklist, template, unauth};
 use crate::rocket::messages::{DATABASE_ERROR, LIST_ACCOUNT_NO_PERM};
 use crate::rocket::response::Return;
-use crate::rocket::auth::session::Session;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
+use std::borrow::Cow;
 
 #[actix_web::get("/admin/{domain}/accounts/{user_name}")]
-pub async fn admin_domain_account_get(session_ref: actix_web::web::ReqData<Option<Session>>, path: actix_web::web::Path<(String, String)>) -> Return {
+pub async fn admin_domain_account_get(
+    session_ref: actix_web::web::ReqData<Option<Session>>,
+    path: actix_web::web::Path<(String, String)>,
+) -> Return {
     let (domain, user_name) = path.into_inner();
     admin_domain_account_get_impl(&*session_ref, domain, user_name, None).await
 }
 
-pub(in crate::rocket) async fn admin_domain_account_get_impl(session: &Option<Session>, domain: String, user_name:String, error: Option<&str>) -> Return {
+pub(in crate::rocket) async fn admin_domain_account_get_impl(
+    session: &Option<Session>,
+    domain: String,
+    user_name: String,
+    error: Option<&str>,
+) -> Return {
     let session = match session {
         None => return unauth(domain).into(),
         Some(v) => v,
     };
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: LIST_ACCOUNT_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: LIST_ACCOUNT_NO_PERM,
+            },
+        )
+    };
     let permissions = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
     };
     if !permissions.admin() {
-        if
-            !permissions.view_domain() ||
-            !permissions.list_accounts()
-        {
+        if !permissions.view_domain() || !permissions.list_accounts() {
             return no_perm(domain.into()).into();
         }
     }
@@ -83,7 +93,9 @@ WHERE users.email = $1 AND users.domain_id = $2
 
     let user_id = account.id;
     let delete = if permissions.admin() || permissions.delete_accounts() {
-        format!(r#"<form method="POST" action="/admin/{domain}/accounts/{user_name}/disable"><input type="hidden" name="id" value="{user_id}"><input type="submit" value="Disable Account"></form>"#)
+        format!(
+            r#"<form method="POST" action="/admin/{domain}/accounts/{user_name}/disable"><input type="hidden" name="id" value="{user_id}"><input type="submit" value="Disable Account"></form>"#
+        )
     } else {
         String::new()
     };
@@ -94,7 +106,8 @@ WHERE users.email = $1 AND users.domain_id = $2
         ""
     };
 
-    let account_info = format!(r#"
+    let account_info = format!(
+        r#"
 <h2>Account Information:</h2>
 <form method="POST" action="/api/admin/{domain}/accounts/{user_name}/email">
     <label>Email: <a><input type="text" name="email" value="{user_name}" {modify_account} />@{domain}</a></label>
@@ -109,7 +122,8 @@ WHERE users.email = $1 AND users.domain_id = $2
     <input type="submit" value="Update User Permission" {modify_account}/>
 </form>
 {delete}
-    "#);
+    "#
+    );
 
     let aliases = if permissions.admin() || permissions.list_alias() {
         match sqlx::query!(r#"SELECT alias.id as "id!", alias.source || '@' || domains.name as "email!" FROM virtual_aliases alias
@@ -153,22 +167,113 @@ WHERE users.email = $1 AND users.domain_id = $2
         let p_admin = permissions.admin();
         let p_manage_perm = permissions.manage_permissions();
 
-        let admin = format_value(               "Admin: ",                  format!("users[{user_id}].value.admin"),                account.admin,                  account.current_admin,               p_manage_perm && (p_admin || permissions.admin()));
-        let view_domain = format_value(         "View Domain: ",            format!("users[{user_id}].value.view_domain"),          account.view_domain,            account.current_view_domain,         p_manage_perm && (p_admin || permissions.view_domain()));
-        let modify_domain = format_value(         "Modify Domain: ",        format!("users[{user_id}].value.modify_domain"),        account.modify_domain,          account.current_modify_domain,         p_manage_perm && (p_admin || permissions.modify_domain()));
-        let list_subdomain = format_value(      "List Subdomain: ",         format!("users[{user_id}].value.list_subdomain"),       account.list_subdomain,         account.current_list_subdomain,      p_manage_perm && (p_admin || permissions.list_subdomain()));
-        let create_subdomain = format_value(    "Create Subdomain: ",       format!("users[{user_id}].value.create_subdomain"),     account.create_subdomain,       account.current_create_subdomain,    p_manage_perm && (p_admin || permissions.create_subdomain()));
-        let delete_subdomain = format_value(    "Delete Subdomain: ",       format!("users[{user_id}].value.delete_subdomain"),     account.delete_subdomain,       account.current_delete_subdomain,    p_manage_perm && (p_admin || permissions.delete_subdomain()));
-        let list_accounts = format_value(       "List Accounts: ",          format!("users[{user_id}].value.list_accounts"),        account.list_accounts,          account.current_list_accounts,       p_manage_perm && (p_admin || permissions.list_accounts()));
-        let create_accounts = format_value(     "Create Accounts: ",        format!("users[{user_id}].value.create_accounts"),      account.create_accounts,        account.current_create_accounts,     p_manage_perm && (p_admin || permissions.create_accounts()));
-        let modify_accounts = format_value(     "Modify Accounts: ",        format!("users[{user_id}].value.modify_accounts"),      account.modify_accounts,        account.current_modify_accounts,     p_manage_perm && (p_admin || permissions.modify_accounts()));
-        let delete_accounts = format_value(     "Delete Accounts: ",        format!("users[{user_id}].value.delete_accounts"),      account.delete_accounts,        account.current_delete_accounts,     p_manage_perm && (p_admin || permissions.delete_accounts()));
-        let list_alias = format_value(          "List Alias: ",           format!("users[{user_id}].value.list_alias"),             account.list_alias,             account.current_list_alias,          p_manage_perm && (p_admin || permissions.list_alias()));
-        let create_alias = format_value(        "Create Alias: ",           format!("users[{user_id}].value.create_alias"),         account.create_alias,           account.current_create_alias,        p_manage_perm && (p_admin || permissions.create_alias()));
-        let delete_alias = format_value(        "Delete Alias: ",           format!("users[{user_id}].value.delete_alias"),         account.delete_alias,           account.current_delete_alias,        p_manage_perm && (p_admin || permissions.delete_alias()));
-        let list_permissions = format_value(    "List Permissions: ",       format!("users[{user_id}].value.list_permissions"),     account.list_permissions,       account.current_list_permissions,    p_manage_perm && (p_admin || permissions.list_permissions()));
-        let manage_permissions = format_value(  "Manage Permissions: ",     format!("users[{user_id}].value.manage_permissions"),   account.manage_permissions,     account.current_manage_permissions,  p_manage_perm && (p_admin || permissions.manage_permissions()));
-        format!(r#"
+        let admin = format_value(
+            "Admin: ",
+            format!("users[{user_id}].value.admin"),
+            account.admin,
+            account.current_admin,
+            p_manage_perm && (p_admin || permissions.admin()),
+        );
+        let view_domain = format_value(
+            "View Domain: ",
+            format!("users[{user_id}].value.view_domain"),
+            account.view_domain,
+            account.current_view_domain,
+            p_manage_perm && (p_admin || permissions.view_domain()),
+        );
+        let modify_domain = format_value(
+            "Modify Domain: ",
+            format!("users[{user_id}].value.modify_domain"),
+            account.modify_domain,
+            account.current_modify_domain,
+            p_manage_perm && (p_admin || permissions.modify_domain()),
+        );
+        let list_subdomain = format_value(
+            "List Subdomain: ",
+            format!("users[{user_id}].value.list_subdomain"),
+            account.list_subdomain,
+            account.current_list_subdomain,
+            p_manage_perm && (p_admin || permissions.list_subdomain()),
+        );
+        let create_subdomain = format_value(
+            "Create Subdomain: ",
+            format!("users[{user_id}].value.create_subdomain"),
+            account.create_subdomain,
+            account.current_create_subdomain,
+            p_manage_perm && (p_admin || permissions.create_subdomain()),
+        );
+        let delete_subdomain = format_value(
+            "Delete Subdomain: ",
+            format!("users[{user_id}].value.delete_subdomain"),
+            account.delete_subdomain,
+            account.current_delete_subdomain,
+            p_manage_perm && (p_admin || permissions.delete_subdomain()),
+        );
+        let list_accounts = format_value(
+            "List Accounts: ",
+            format!("users[{user_id}].value.list_accounts"),
+            account.list_accounts,
+            account.current_list_accounts,
+            p_manage_perm && (p_admin || permissions.list_accounts()),
+        );
+        let create_accounts = format_value(
+            "Create Accounts: ",
+            format!("users[{user_id}].value.create_accounts"),
+            account.create_accounts,
+            account.current_create_accounts,
+            p_manage_perm && (p_admin || permissions.create_accounts()),
+        );
+        let modify_accounts = format_value(
+            "Modify Accounts: ",
+            format!("users[{user_id}].value.modify_accounts"),
+            account.modify_accounts,
+            account.current_modify_accounts,
+            p_manage_perm && (p_admin || permissions.modify_accounts()),
+        );
+        let delete_accounts = format_value(
+            "Delete Accounts: ",
+            format!("users[{user_id}].value.delete_accounts"),
+            account.delete_accounts,
+            account.current_delete_accounts,
+            p_manage_perm && (p_admin || permissions.delete_accounts()),
+        );
+        let list_alias = format_value(
+            "List Alias: ",
+            format!("users[{user_id}].value.list_alias"),
+            account.list_alias,
+            account.current_list_alias,
+            p_manage_perm && (p_admin || permissions.list_alias()),
+        );
+        let create_alias = format_value(
+            "Create Alias: ",
+            format!("users[{user_id}].value.create_alias"),
+            account.create_alias,
+            account.current_create_alias,
+            p_manage_perm && (p_admin || permissions.create_alias()),
+        );
+        let delete_alias = format_value(
+            "Delete Alias: ",
+            format!("users[{user_id}].value.delete_alias"),
+            account.delete_alias,
+            account.current_delete_alias,
+            p_manage_perm && (p_admin || permissions.delete_alias()),
+        );
+        let list_permissions = format_value(
+            "List Permissions: ",
+            format!("users[{user_id}].value.list_permissions"),
+            account.list_permissions,
+            account.current_list_permissions,
+            p_manage_perm && (p_admin || permissions.list_permissions()),
+        );
+        let manage_permissions = format_value(
+            "Manage Permissions: ",
+            format!("users[{user_id}].value.manage_permissions"),
+            account.manage_permissions,
+            account.current_manage_permissions,
+            p_manage_perm && (p_admin || permissions.manage_permissions()),
+        );
+        format!(
+            r#"
 <h2>Permissions:</h2>
 <p>Notice: Without List permissions, Modification permissions are useless. Also, Modification permission imply Delete permissions</p>
 <form method="POST" action="/api/admin/{domain}/accounts/{user_name}/permissions" onsubmit="(event)=>event.target.reset()">
@@ -191,20 +296,27 @@ WHERE users.email = $1 AND users.domain_id = $2
     {manage_permissions}<br/>
     <input type="submit" value="Save Changes"/>
 </form>
-        "#)
+        "#
+        )
     } else {
         String::new()
     };
 
     let header = domain_linklist(&session, &domain);
     let error = error.unwrap_or("");
-    Return::new(Some(Cow::Owned(template(&domain, format!(r#"
+    Return::new(Some(Cow::Owned(template(
+        &domain,
+        format!(
+            r#"
 {header}
 <div id="account-mod-error">{error}</div>
 {account_info}
 {aliases}
 {list_permissions}
-        "#).as_str()))))
-        .override_status(actix_web::http::StatusCode::OK)
-        .override_content_type(actix_web::http::header::ContentType::html())
+        "#
+        )
+        .as_str(),
+    ))))
+    .override_status(actix_web::http::StatusCode::OK)
+    .override_content_type(actix_web::http::header::ContentType::html())
 }

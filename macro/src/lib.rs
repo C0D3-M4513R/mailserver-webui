@@ -9,22 +9,54 @@ macro_rules! get_perm {
     };
 }
 macro_rules! print_perm {
-    (admin) =>                  {"Admin: "};
-    (view_domain) =>            {"View Domain: "};
-    (modify_domain) =>          {"Modify Domain: "};
-    (list_subdomain) =>         {"List Subdomain: "};
-    (create_subdomain) =>       {"Create Subdomain: "};
-    (delete_subdomain) =>       {"Delete Subdomain: "};
-    (list_accounts) =>          {"List Accounts: "};
-    (create_accounts) =>        {"Create Accounts: "};
-    (modify_accounts) =>        {"Modify Accounts: "};
-    (delete_accounts) =>        {"Delete Accounts: "};
-    (list_alias) =>             {"List Alias: "};
-    (create_alias) =>           {"Create Alias: "};
-    (delete_alias) =>           {"Delete Alias: "};
-    (list_permissions) =>       {"List Permissions: "};
-    (manage_permissions) =>     {"Manage Permissions: "};
-    ($para:ident) =>            { stringify!($para)};
+    (admin) => {
+        "Admin: "
+    };
+    (view_domain) => {
+        "View Domain: "
+    };
+    (modify_domain) => {
+        "Modify Domain: "
+    };
+    (list_subdomain) => {
+        "List Subdomain: "
+    };
+    (create_subdomain) => {
+        "Create Subdomain: "
+    };
+    (delete_subdomain) => {
+        "Delete Subdomain: "
+    };
+    (list_accounts) => {
+        "List Accounts: "
+    };
+    (create_accounts) => {
+        "Create Accounts: "
+    };
+    (modify_accounts) => {
+        "Modify Accounts: "
+    };
+    (delete_accounts) => {
+        "Delete Accounts: "
+    };
+    (list_alias) => {
+        "List Alias: "
+    };
+    (create_alias) => {
+        "Create Alias: "
+    };
+    (delete_alias) => {
+        "Delete Alias: "
+    };
+    (list_permissions) => {
+        "List Permissions: "
+    };
+    (manage_permissions) => {
+        "Manage Permissions: "
+    };
+    ($para:ident) => {
+        stringify!($para)
+    };
 }
 macro_rules! get_bind {
     (@_impl, $lit:expr, $para:expr, $($param1:expr),+) => {{

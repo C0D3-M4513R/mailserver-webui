@@ -1,6 +1,6 @@
-use std::fmt::Formatter;
-use actix_web::HttpMessage;
 use crate::{get_db, WEBMAIL_DOMAIN};
+use actix_web::HttpMessage;
+use std::fmt::Formatter;
 
 pub use crate::rocket::auth::permissions::{Permission, UserPermission};
 
@@ -22,8 +22,12 @@ pub struct Session {
     pub(super) user_permission: UserPermission,
     pub(super) permissions: std::collections::HashMap<String, Permission>,
 }
-impl Session{
-    pub async fn refresh_permissions(&mut self, pool:sqlx::postgres::PgPool, cookies: &mut actix_web::cookie::PrivateJar<&mut actix_web::cookie::CookieJar>) -> anyhow::Result<()> {
+impl Session {
+    pub async fn refresh_permissions(
+        &mut self,
+        pool: sqlx::postgres::PgPool,
+        cookies: &mut actix_web::cookie::PrivateJar<&mut actix_web::cookie::CookieJar>,
+    ) -> anyhow::Result<()> {
         let session = Self::new(self.user_id, pool).await?;
         match session.get_cookie() {
             Ok(v) => cookies.add(v),
@@ -37,10 +41,12 @@ impl Session{
         self.permissions = session.permissions;
         Ok(())
     }
-    pub fn remove_cookie(cookies: &mut actix_web::cookie::PrivateJar<&mut actix_web::cookie::CookieJar>) {
-        match cookies.get("email")  {
+    pub fn remove_cookie(
+        cookies: &mut actix_web::cookie::PrivateJar<&mut actix_web::cookie::CookieJar>,
+    ) {
+        match cookies.get("email") {
             Some(cookie) => cookies.remove(cookie.clone()),
-            None => {},
+            None => {}
         }
     }
 
@@ -49,7 +55,6 @@ impl Session{
         let out = match serde_json::to_vec(&cookie) {
             Ok(v) => v,
             Err(err) => {
-
                 log::error!("Error serializing cookie: {err}");
                 anyhow::bail!("Error serializing cookie: {err}");
             }
@@ -61,12 +66,11 @@ impl Session{
             match flate2::read::GzEncoder::new(old_out.as_slice(), flate2::Compression::fast())
                 .read_to_end(&mut out)
             {
-                Ok(_) => {},
+                Ok(_) => {}
                 Err(err) => {
-
                     log::error!("Error compressing cookie: {err}");
                     anyhow::bail!("Error compressing cookie: {err}");
-                },
+                }
             }
 
             out
@@ -76,13 +80,25 @@ impl Session{
         cookie.set_secure(true);
         cookie.set_http_only(true);
         cookie.set_path("/");
-        cookie.set_expires(actix_web::cookie::time::OffsetDateTime::now_utc().saturating_add(actix_web::cookie::time::Duration::days(7)));
+        cookie.set_expires(
+            actix_web::cookie::time::OffsetDateTime::now_utc()
+                .saturating_add(actix_web::cookie::time::Duration::days(7)),
+        );
         Ok(cookie)
     }
 
-    #[inline] pub const fn get_user_id(&self) -> i64 { self.user_id }
-    #[inline] pub const fn get_user_permission(&self) -> &UserPermission { &self.user_permission }
-    #[inline] pub const fn get_permissions(&self) -> &std::collections::HashMap<String, Permission> { &self.permissions }
+    #[inline]
+    pub const fn get_user_id(&self) -> i64 {
+        self.user_id
+    }
+    #[inline]
+    pub const fn get_user_permission(&self) -> &UserPermission {
+        &self.user_permission
+    }
+    #[inline]
+    pub const fn get_permissions(&self) -> &std::collections::HashMap<String, Permission> {
+        &self.permissions
+    }
 }
 
 pub async fn session_middleware(
@@ -91,7 +107,12 @@ pub async fn session_middleware(
 ) -> Result<actix_web::dev::ServiceResponse<impl actix_web::body::MessageBody>, actix_web::Error> {
     let key = match req.app_data::<actix_web::web::Data<actix_web::cookie::Key>>() {
         Some(key) => key,
-        None => return Err(actix_web::error::ErrorInternalServerError("Error in application configuration.").into()),
+        None => {
+            return Err(actix_web::error::ErrorInternalServerError(
+                "Error in application configuration.",
+            )
+            .into())
+        }
     };
 
     let cookie = match req.cookie("email") {
@@ -99,7 +120,7 @@ pub async fn session_middleware(
         None => {
             req.extensions_mut().insert(None::<Session>);
             return next.call(req).await;
-        },
+        }
     };
 
     let jar = actix_web::cookie::CookieJar::new();
@@ -111,32 +132,39 @@ pub async fn session_middleware(
             req.extensions_mut().insert(None::<Session>);
             let mut next = next.call(req).await?;
 
-            match actix_web::http::header::HeaderValue::from_str(&rem_cookie.to_string())
-            {
-                Ok(cookie) => next.headers_mut().append(actix_web::http::header::SET_COOKIE, cookie),
+            match actix_web::http::header::HeaderValue::from_str(&rem_cookie.to_string()) {
+                Ok(cookie) => next
+                    .headers_mut()
+                    .append(actix_web::http::header::SET_COOKIE, cookie),
                 Err(e) => {
-                    tracing::error!("Failed to set cookie header: error: {e}, cookie: {rem_cookie}");
+                    tracing::error!(
+                        "Failed to set cookie header: error: {e}, cookie: {rem_cookie}"
+                    );
                 }
             }
 
             return Ok(next);
-        },
+        }
     };
 
-    let err_resp = async |next: actix_web::middleware::Next<_>, req: actix_web::dev::ServiceRequest| {
+    let err_resp = async |next: actix_web::middleware::Next<_>,
+                          req: actix_web::dev::ServiceRequest| {
         req.extensions_mut().insert(None::<Session>);
         let mut resp = next.call(req).await?;
         resp.response_mut().add_removal_cookie(&cookie)?;
         Ok(resp)
     };
-    let email:SessionCookie = {
+    let email: SessionCookie = {
         let out = match data_encoding::BASE64.decode(cookie.value().as_bytes()) {
             Ok(v) => v,
             Err(err) => {
-                log::error!("Error decoding cookie from base64: error: {err}, data: {}", cookie.value());
+                log::error!(
+                    "Error decoding cookie from base64: error: {err}, data: {}",
+                    cookie.value()
+                );
 
                 return err_resp(next, req).await;
-            },
+            }
         };
 
         #[cfg(feature = "compress")]
@@ -144,11 +172,11 @@ pub async fn session_middleware(
             let old_out = out;
             let mut out = Vec::new();
             match flate2::bufread::GzDecoder::new(old_out.as_slice()).read_to_end(&mut out) {
-                Ok(_) => {},
+                Ok(_) => {}
                 Err(err) => {
                     log::error!("Error decompressing cookie: {err}");
                     return err_resp(next, req).await;
-                },
+                }
             }
 
             out
@@ -159,7 +187,7 @@ pub async fn session_middleware(
             Err(err) => {
                 log::error!("Error deserializing cookie: {err}, {out:?}");
                 return err_resp(next, req).await;
-            },
+            }
         }
     };
     let db = get_db().await;
@@ -167,7 +195,7 @@ pub async fn session_middleware(
         Ok(v) => {
             req.extensions_mut().insert(Some(v));
             next.call(req).await
-        },
+        }
         Err(err) => {
             log::error!("Error creating session: {err}");
             struct Wrap(sqlx::Error);
@@ -178,7 +206,11 @@ pub async fn session_middleware(
             }
             impl std::fmt::Display for Wrap {
                 fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-                    write!(f, "Error with Db lookup whilst creating session: {}", self.0)
+                    write!(
+                        f,
+                        "Error with Db lookup whilst creating session: {}",
+                        self.0
+                    )
                 }
             }
             impl std::error::Error for Wrap {
@@ -192,7 +224,7 @@ pub async fn session_middleware(
         }
     }
 }
-pub const HEADER:&str = const_format::formatcp!(
+pub const HEADER: &str = const_format::formatcp!(
     r#"
         {LOGOUT}
         <a href="/admin/change_pw">Change Password</a>
@@ -200,7 +232,7 @@ pub const HEADER:&str = const_format::formatcp!(
     "#,
 );
 
-const LOGOUT:&str = r#"
+const LOGOUT: &str = r#"
     <form action="/api/logout" method="POST">
         <input type="submit" value="Logout"></input>
     </form>

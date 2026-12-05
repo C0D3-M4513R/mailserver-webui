@@ -14,7 +14,9 @@ pub enum Error {
     HashNewPasswordPanic(tokio::task::JoinError),
     #[error("Error Setting new Password-Hash: {0}")]
     SetNewPassword(sqlx::Error),
-    #[error("Didn't set new Password-Hash, because the user doesn't have permission to change it.")]
+    #[error(
+        "Didn't set new Password-Hash, because the user doesn't have permission to change it."
+    )]
     NoPermissionToChangePassword,
 }
 
@@ -40,7 +42,8 @@ pub async fn check_password(
     password: String,
     new_password: Option<String>,
 ) -> Result<(), Error> {
-    let password_hash = sqlx::query!(r#"
+    let password_hash = sqlx::query!(
+        r#"
 SELECT
     password AS "password!"
 FROM virtual_users
@@ -49,11 +52,13 @@ WHERE id = $1
         user_id
     )
     .fetch_one(&db)
-    .await.map_err(|err| Error::GetPassword(err))?.password;
+    .await
+    .map_err(|err| Error::GetPassword(err))?
+    .password;
     log::debug!("got Password-Hash: {password_hash:?}");
     let (set, password) = verify_password(password_hash, password).await?;
 
-    let set_pw = new_password.or(set.then(||password));
+    let set_pw = new_password.or(set.then(|| password));
     if let Some(pw) = set_pw {
         set_password(db, Ok(user_id), slf_user_id, pw).await?;
     }
@@ -62,14 +67,24 @@ WHERE id = $1
 }
 
 pub async fn get_password_hash(password: String) -> Result<String, Error> {
-    tokio::task::spawn_blocking(move||{
+    tokio::task::spawn_blocking(move || {
         let argon = argon2::Argon2::new(ARGON2_ALGO, ARGON2_VERSION, ARGON2_PARAMS);
         // hash_password generates its own random salt and returns Result<PasswordHash, password_hash::Error>
-        Ok(argon.hash_password(password.as_bytes()).map_err(Error::HashNewPassword)?.to_string())
-    }).await.unwrap_or_else(|e| Err(Error::HashNewPasswordPanic(e)))
+        Ok(argon
+            .hash_password(password.as_bytes())
+            .map_err(Error::HashNewPassword)?
+            .to_string())
+    })
+    .await
+    .unwrap_or_else(|e| Err(Error::HashNewPasswordPanic(e)))
 }
 
-pub async fn set_password(db: sqlx::PgPool, user: Result<i64, (&str, i64)>, slf_user_id: i64, password: String) -> Result<(), Error> {
+pub async fn set_password(
+    db: sqlx::PgPool,
+    user: Result<i64, (&str, i64)>,
+    slf_user_id: i64,
+    password: String,
+) -> Result<(), Error> {
     let hash = get_password_hash(password).await?;
     match match user {
         Ok(v) => {
@@ -93,52 +108,71 @@ pub async fn set_password(db: sqlx::PgPool, user: Result<i64, (&str, i64)>, slf_
 async fn verify_password(password_hash: String, password: String) -> Result<(bool, String), Error> {
     tokio::task::spawn_blocking(move || {
         // PasswordHash::new returns Result<PasswordHash, phc::Error>
-    let password_hash = PasswordHash::new(password_hash.as_str())
-        .map_err(Error::ParsePassword)?;
-    log::debug!("decoded Password-Hash: {password_hash:?}");
+        let password_hash =
+            PasswordHash::new(password_hash.as_str()).map_err(Error::ParsePassword)?;
+        log::debug!("decoded Password-Hash: {password_hash:?}");
 
-    use password_hash::PasswordVerifier;
-    match Algorithms::try_from(password_hash.algorithm) {
-        Ok(Algorithms::Argon(algorithm)) => {
-            log::debug!("argon algorithm: {algorithm:?}");
+        use password_hash::PasswordVerifier;
+        match Algorithms::try_from(password_hash.algorithm) {
+            Ok(Algorithms::Argon(algorithm)) => {
+                log::debug!("argon algorithm: {algorithm:?}");
 
-            let params = argon2::Params::try_from(&password_hash).map_err(Error::VerifyPassword)?;
-            log::debug!("argon params: {params:?}");
+                let params =
+                    argon2::Params::try_from(&password_hash).map_err(Error::VerifyPassword)?;
+                log::debug!("argon params: {params:?}");
 
-            let version = password_hash.version
-                .map(|v| argon2::Version::try_from(v).map_err(|_| password_hash::Error::Version))
-                .transpose()
-                .map_err(Error::VerifyPassword)?
-                .unwrap_or_default();
-            log::debug!("argon version: {version:?}");
+                let version = password_hash
+                    .version
+                    .map(|v| {
+                        argon2::Version::try_from(v).map_err(|_| password_hash::Error::Version)
+                    })
+                    .transpose()
+                    .map_err(Error::VerifyPassword)?
+                    .unwrap_or_default();
+                log::debug!("argon version: {version:?}");
 
-            let needs_rehash = algorithm != ARGON2_ALGO || version != ARGON2_VERSION || params != ARGON2_PARAMS;
-            argon2::Argon2::new(algorithm, version, params).verify_password(password.as_bytes(), &password_hash).map_err(Error::VerifyPassword)?;
-            Ok((needs_rehash, password))
+                let needs_rehash = algorithm != ARGON2_ALGO
+                    || version != ARGON2_VERSION
+                    || params != ARGON2_PARAMS;
+                argon2::Argon2::new(algorithm, version, params)
+                    .verify_password(password.as_bytes(), &password_hash)
+                    .map_err(Error::VerifyPassword)?;
+                Ok((needs_rehash, password))
+            }
+            Ok(Algorithms::Bcrypt(_)) => {
+                let params = super::bcrypt::BcryptParams::try_from(&password_hash)
+                    .map_err(Error::VerifyPassword)?;
+                log::debug!("bcrypt params: {params:?}");
+                super::bcrypt::Bcrypt {}
+                    .verify_password(password.as_bytes(), &password_hash)
+                    .map_err(Error::VerifyPassword)?;
+                Ok((true, password))
+            }
+            #[cfg(feature = "sha-crypt")]
+            Ok(Algorithms::Sha256) => {
+                let params = super::sha::Sha256Params::try_from(&password_hash)
+                    .map_err(Error::VerifyPassword)?;
+                log::debug!("sha256 params: {params:?}");
+                super::sha::Sha256::new(params)
+                    .verify_password(password.as_bytes(), &password_hash)
+                    .map_err(Error::VerifyPassword)?;
+                Ok((true, password))
+            }
+            #[cfg(feature = "sha-crypt")]
+            Ok(Algorithms::Sha512) => {
+                let params = super::sha::Sha512Params::try_from(&password_hash)
+                    .map_err(Error::VerifyPassword)?;
+                log::debug!("sha512 params: {params:?}");
+                super::sha::Sha512::new(params)
+                    .verify_password(password.as_bytes(), &password_hash)
+                    .map_err(Error::VerifyPassword)?;
+                Ok((true, password))
+            }
+            Err(_) => Err(Error::VerifyPassword(password_hash::Error::Algorithm)),
         }
-        Ok(Algorithms::Bcrypt(_)) => {
-            let params = super::bcrypt::BcryptParams::try_from(&password_hash).map_err(Error::VerifyPassword)?;
-            log::debug!("bcrypt params: {params:?}");
-            super::bcrypt::Bcrypt{}.verify_password(password.as_bytes(), &password_hash).map_err(Error::VerifyPassword)?;
-            Ok((true, password))
-        }
-        #[cfg(feature = "sha-crypt")]
-        Ok(Algorithms::Sha256) => {
-            let params = super::sha::Sha256Params::try_from(&password_hash).map_err(Error::VerifyPassword)?;
-            log::debug!("sha256 params: {params:?}");
-            super::sha::Sha256::new(params).verify_password(password.as_bytes(), &password_hash).map_err(Error::VerifyPassword)?;
-            Ok((true, password))
-        }
-        #[cfg(feature = "sha-crypt")]
-        Ok(Algorithms::Sha512) => {
-            let params = super::sha::Sha512Params::try_from(&password_hash).map_err(Error::VerifyPassword)?;
-            log::debug!("sha512 params: {params:?}");
-            super::sha::Sha512::new(params).verify_password(password.as_bytes(), &password_hash).map_err(Error::VerifyPassword)?;
-            Ok((true, password))
-        }
-        Err(_) => Err(Error::VerifyPassword(password_hash::Error::Algorithm)),
-    }
-    }).await.map_or_else(|e| Err(Error::VerifyPasswordPanic(e)), |v|v)
+    })
+    .await
+    .map_or_else(|e| Err(Error::VerifyPasswordPanic(e)), |v| v)
 }
 
 macro_rules! ident {
@@ -163,19 +197,26 @@ impl TryFrom<password_hash::phc::Ident> for $ident {
 }
 pub(super) use ident;
 
-ident!(impl, Algorithms,
-    Self::Argon(argon2::Algorithm::Argon2i), argon2::ARGON2I_IDENT,
-    Self::Argon(argon2::Algorithm::Argon2d), argon2::ARGON2D_IDENT,
-    Self::Argon(argon2::Algorithm::Argon2id), argon2::ARGON2ID_IDENT,
-    Self::Bcrypt(super::bcrypt::BcryptAlgorithm::A), super::bcrypt::BCRYPT_A
-    // Self::Sha512, super::sha::SHA512_CRYPT
-    // Self::Sha256, super::sha::SHA256_CRYPT
+ident!(
+    impl,
+    Algorithms,
+    Self::Argon(argon2::Algorithm::Argon2i),
+    argon2::ARGON2I_IDENT,
+    Self::Argon(argon2::Algorithm::Argon2d),
+    argon2::ARGON2D_IDENT,
+    Self::Argon(argon2::Algorithm::Argon2id),
+    argon2::ARGON2ID_IDENT,
+    Self::Bcrypt(super::bcrypt::BcryptAlgorithm::A),
+    super::bcrypt::BCRYPT_A // Self::Sha512, super::sha::SHA512_CRYPT
+                            // Self::Sha256, super::sha::SHA256_CRYPT
 );
 
 enum Algorithms {
     Argon(argon2::Algorithm),
     #[allow(dead_code)]
     Bcrypt(super::bcrypt::BcryptAlgorithm),
-    #[cfg(feature = "sha-crypt")] Sha512,
-    #[cfg(feature = "sha-crypt")] Sha256,
+    #[cfg(feature = "sha-crypt")]
+    Sha512,
+    #[cfg(feature = "sha-crypt")]
+    Sha256,
 }

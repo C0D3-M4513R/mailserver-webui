@@ -1,23 +1,26 @@
-use crate::rocket::response::Return;
 use crate::rocket::auth::check_password::set_password;
-use crate::rocket::content::admin::domain::unauth;
-use crate::rocket::content::admin::domain::account::admin_domain_account_get_impl;
-use crate::rocket::messages::{ACCOUNT_INVALID_CHARS, DATABASE_ERROR, DATABASE_PERMISSION_ERROR, MANAGE_PERMISSION_NO_PERM, MODIFY_ACCOUNT_NO_PERM};
+use crate::rocket::auth::permissions::UpdatePermissions;
 use crate::rocket::auth::session::Session;
-use crate::rocket::auth::permissions::{UpdatePermissions};
+use crate::rocket::content::admin::domain::account::admin_domain_account_get_impl;
+use crate::rocket::content::admin::domain::unauth;
+use crate::rocket::messages::{
+    ACCOUNT_INVALID_CHARS, DATABASE_ERROR, DATABASE_PERMISSION_ERROR, MANAGE_PERMISSION_NO_PERM,
+    MODIFY_ACCOUNT_NO_PERM,
+};
+use crate::rocket::response::Return;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
 
-pub(super) mod private{
+pub(super) mod private {
     #[derive(serde::Deserialize, serde::Serialize)]
-    pub struct UpdateAccountEmail{
+    pub struct UpdateAccountEmail {
         pub email: String,
     }
     #[derive(serde::Deserialize, serde::Serialize)]
-    pub struct UpdateAccountPassword{
+    pub struct UpdateAccountPassword {
         pub password: String,
     }
     #[derive(serde::Deserialize, serde::Serialize)]
-    pub struct UpdateUserPermissions{
+    pub struct UpdateUserPermissions {
         pub self_change_password: bool,
     }
 }
@@ -26,7 +29,7 @@ pub(super) mod private{
 pub async fn admin_domain_account_email_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     path: actix_web::web::Path<(String, String)>,
-    data: actix_web::web::Form<private::UpdateAccountEmail>
+    data: actix_web::web::Form<private::UpdateAccountEmail>,
 ) -> Return {
     let (domain, user_name) = path.into_inner();
     let session = match &*session_ref {
@@ -35,16 +38,25 @@ pub async fn admin_domain_account_email_put(
     };
 
     if !data.email.is_ascii() {
-        return (actix_web::http::StatusCode::BAD_REQUEST, DomainBase{
-            domain: domain.into(),
-            content: ACCOUNT_INVALID_CHARS,
-        }).into();
+        return (
+            actix_web::http::StatusCode::BAD_REQUEST,
+            DomainBase {
+                domain: domain.into(),
+                content: ACCOUNT_INVALID_CHARS,
+            },
+        )
+            .into();
     }
 
-    let no_perm =  |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: MODIFY_ACCOUNT_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: MODIFY_ACCOUNT_NO_PERM,
+            },
+        )
+    };
     let permission = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -84,10 +96,15 @@ pub async fn admin_domain_account_user_permission_put(
         Some(v) => v,
     };
 
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: MODIFY_ACCOUNT_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: MODIFY_ACCOUNT_NO_PERM,
+            },
+        )
+    };
     let permission = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -132,10 +149,15 @@ pub async fn admin_domain_account_password_put(
         Some(v) => v,
     };
 
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: MODIFY_ACCOUNT_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: MODIFY_ACCOUNT_NO_PERM,
+            },
+        )
+    };
     let permission = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -145,19 +167,30 @@ pub async fn admin_domain_account_password_put(
     }
 
     let pool = crate::get_db().await;
-    match set_password(pool, Err((&user_name, permission.domain_id())), session.get_user_id(), data.into_inner().password).await {
+    match set_password(
+        pool,
+        Err((&user_name, permission.domain_id())),
+        session.get_user_id(),
+        data.into_inner().password,
+    )
+    .await
+    {
         Err(err) => {
             log::error!("Error setting password: {err}");
-            return admin_domain_account_get_impl(&*session_ref, domain, user_name, Some("There was an error setting the account Password."))
-                .await
-                .override_status(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR);
+            return admin_domain_account_get_impl(
+                &*session_ref,
+                domain,
+                user_name,
+                Some("There was an error setting the account Password."),
+            )
+            .await
+            .override_status(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR);
         }
-        Ok(()) => {},
+        Ok(()) => {}
     }
 
     Return::redirect_to(format!("/admin/{domain}/accounts/{user_name}"))
 }
-
 
 #[actix_web::post("/admin/{domain}/accounts/{user_name}/permissions")]
 pub async fn admin_domain_account_permissions_put(
@@ -171,10 +204,15 @@ pub async fn admin_domain_account_permissions_put(
         Some(v) => v,
     };
 
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: MANAGE_PERMISSION_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: MANAGE_PERMISSION_NO_PERM,
+            },
+        )
+    };
     let permission = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -184,13 +222,21 @@ pub async fn admin_domain_account_permissions_put(
     }
 
     let pool = crate::get_db().await;
-    match data.apply_perms(session.get_user_id(), permission.domain_id(), pool).await {
-        Ok(_) => {  },
+    match data
+        .apply_perms(session.get_user_id(), permission.domain_id(), pool)
+        .await
+    {
+        Ok(_) => {}
         Err(err) => {
             log::error!("Error applying account permissions: {err}");
-            return admin_domain_account_get_impl(&*session_ref, domain, user_name, Some(DATABASE_ERROR))
-                .await
-                .override_status(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR);
+            return admin_domain_account_get_impl(
+                &*session_ref,
+                domain,
+                user_name,
+                Some(DATABASE_ERROR),
+            )
+            .await
+            .override_status(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR);
         }
     };
 

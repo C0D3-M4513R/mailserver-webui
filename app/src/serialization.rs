@@ -1,2 +1,2 @@
-pub mod map;
 mod boolean;
+pub mod map;

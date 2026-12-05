@@ -1,9 +1,9 @@
+use serde::de::{self, Deserialize, Deserializer};
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::Hash;
 use std::marker::PhantomData;
 use std::str::FromStr;
-use serde::de::{self, Deserialize, Deserializer};
 
 pub trait HashMapField {
     const NAME: &str;
@@ -107,36 +107,36 @@ where
 
 macro_rules! map_struct {
     ($struct_name:ident, $serialization_name: literal, $key:ty, $val:ty) => {
-#[derive(Debug, Default)]
-pub struct $struct_name(HashMap<$key, $val>);
-impl core::ops::Deref for $struct_name {
-    type Target = HashMap<$key, $val>;
+        #[derive(Debug, Default)]
+        pub struct $struct_name(HashMap<$key, $val>);
+        impl core::ops::Deref for $struct_name {
+            type Target = HashMap<$key, $val>;
 
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-impl core::ops::DerefMut for $struct_name {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
-impl $struct_name {
-    #[allow(dead_code)]
-    pub fn into_inner(self) -> HashMap<$key, $val> {
-        self.0
-    }
-}
-impl HashMapField for $struct_name {
-    const NAME: &str = $serialization_name;
+            fn deref(&self) -> &Self::Target {
+                &self.0
+            }
+        }
+        impl core::ops::DerefMut for $struct_name {
+            fn deref_mut(&mut self) -> &mut Self::Target {
+                &mut self.0
+            }
+        }
+        impl $struct_name {
+            #[allow(dead_code)]
+            pub fn into_inner(self) -> HashMap<$key, $val> {
+                self.0
+            }
+        }
+        impl HashMapField for $struct_name {
+            const NAME: &str = $serialization_name;
 
-    type K = $key;
-    type V = $val;
+            type K = $key;
+            type V = $val;
 
-    fn from_hash_map(hash_map: HashMap<Self::K, Self::V>) -> Self {
-        Self(hash_map)
-    }
-}
+            fn from_hash_map(hash_map: HashMap<Self::K, Self::V>) -> Self {
+                Self(hash_map)
+            }
+        }
     };
 }
 pub(crate) use map_struct;

@@ -1,22 +1,26 @@
-pub mod accounts;
 pub mod account;
-pub mod subdomains;
-pub mod permissions;
+pub mod accounts;
 pub mod aliases;
+pub mod permissions;
+pub mod subdomains;
 
-use std::borrow::Cow;
 pub use account::admin_domain_account_get;
 pub use accounts::admin_domain_accounts_get;
-pub use subdomains::admin_domain_subdomains_get;
-pub use permissions::admin_domain_permissions_get;
 pub use aliases::admin_domain_aliases_get;
+pub use permissions::admin_domain_permissions_get;
+use std::borrow::Cow;
+pub use subdomains::admin_domain_subdomains_get;
 
+use super::super::{Return, Session};
 use crate::rocket::auth::session::HEADER;
-use std::fmt::Display;
-use crate::rocket::messages::{DATABASE_ERROR, VIEW_ADMIN_PANEL_DOMAIN_NO_PERM, VIEW_DOMAIN_NO_PERM};
+use crate::rocket::messages::{
+    DATABASE_ERROR, VIEW_ADMIN_PANEL_DOMAIN_NO_PERM, VIEW_DOMAIN_NO_PERM,
+};
+use crate::rocket::template::authenticated::domain::index::{
+    Dkim, DkimKey, DomainAccount, DomainIndex, DomainName,
+};
 use crate::rocket::template::authenticated::domain_base::DomainBase;
-use crate::rocket::template::authenticated::domain::index::{Dkim, DkimKey, DomainAccount, DomainIndex, DomainName};
-use super::super::{Session, Return};
+use std::fmt::Display;
 
 pub(in crate::rocket) fn template(domain: &str, content: impl Display) -> String {
     format!(
@@ -91,52 +95,76 @@ fn domain_linklist(session: &Session, domain: &str) -> String {
     )
 }
 #[actix_web::get("/admin/{domain}/")]
-pub async fn admin_domain_get(session_ref: actix_web::web::ReqData<Option<Session>>, path:actix_web::web::Path<String>) -> Return {
+pub async fn admin_domain_get(
+    session_ref: actix_web::web::ReqData<Option<Session>>,
+    path: actix_web::web::Path<String>,
+) -> Return {
     let domain = path.into_inner();
     let session = match &*session_ref {
-        None => return Return::redirect_to_value(actix_web::http::header::HeaderValue::from_static("/")),
+        None => {
+            return Return::redirect_to_value(actix_web::http::header::HeaderValue::from_static(
+                "/",
+            ))
+        }
         Some(v) => v,
     };
     let permissions = match session.get_permissions().get(&domain) {
-        None => return (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-            domain: domain.into(),
-            content: VIEW_ADMIN_PANEL_DOMAIN_NO_PERM,
-        }).into(),
+        None => {
+            return (
+                actix_web::http::StatusCode::FORBIDDEN,
+                DomainBase {
+                    domain: domain.into(),
+                    content: VIEW_ADMIN_PANEL_DOMAIN_NO_PERM,
+                },
+            )
+                .into()
+        }
         Some(v) => v,
     };
 
     if !permissions.admin() && !permissions.view_domain() {
-        return (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-            domain: domain.into(),
-            content: VIEW_DOMAIN_NO_PERM,
-        }).into();
+        return (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain: domain.into(),
+                content: VIEW_DOMAIN_NO_PERM,
+            },
+        )
+            .into();
     }
 
     let db = crate::get_db().await;
     let rename = if permissions.admin() || permissions.modify_domain() {
-        let name = match sqlx::query!(r#"
+        let name = match sqlx::query!(
+            r#"
 SELECT
 domains.name AS "name!",
 super_domains.name AS "super_domain!"
 FROM domains
 JOIN virtual_domains super_domains ON domains.super = super_domains.id
 WHERE domains.id = $1
-"#, permissions.domain_id())
-            .fetch_one(&db)
-            .await
+"#,
+            permissions.domain_id()
+        )
+        .fetch_one(&db)
+        .await
         {
             Err(err) => {
                 log::debug!("Error fetching domain: {err}");
-                return (actix_web::http::StatusCode::INTERNAL_SERVER_ERROR, DomainBase {
-                    domain: domain.into(),
-                    content: DATABASE_ERROR,
-                }).into();
-            },
-            Ok(v) => v
+                return (
+                    actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    DomainBase {
+                        domain: domain.into(),
+                        content: DATABASE_ERROR,
+                    },
+                )
+                    .into();
+            }
+            Ok(v) => v,
         };
         let super_domain = name.super_domain;
         let name = name.name;
-        Some(DomainName{
+        Some(DomainName {
             self_name: name,
             super_name: super_domain,
         })
@@ -181,39 +209,65 @@ FROM owner_domains
         Vec::new()
     };
     let dkim = if permissions.admin() || permissions.modify_domain() {
-        let res = match sqlx::query!("SELECT selector, private_key, active FROM dkim WHERE domain_id = $1", permissions.domain_id())
-            .fetch_all(&db)
-            .await {
+        let res = match sqlx::query!(
+            "SELECT selector, private_key, active FROM dkim WHERE domain_id = $1",
+            permissions.domain_id()
+        )
+        .fetch_all(&db)
+        .await
+        {
             Ok(v) => v,
             Err(err) => {
                 log::debug!("Error fetching domain dkim data: {err}");
-                return (actix_web::http::StatusCode::INTERNAL_SERVER_ERROR, DomainBase {
-                    domain: domain.into(),
-                    content: DATABASE_ERROR,
-                }).into();
-            },
-        };
-        Some(res.into_iter().map(|v|{
-            let key = DkimKey::from_data(&v.private_key);
-            Dkim{
-                selector: v.selector,
-                domain: domain.to_string(),
-                key,
-                active: v.active,
+                return (
+                    actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    DomainBase {
+                        domain: domain.into(),
+                        content: DATABASE_ERROR,
+                    },
+                )
+                    .into();
             }
-        }).collect())
-    } else {None};
-    (actix_web::http::StatusCode::OK, DomainIndex{
-        domain: domain.into(),
-        permissions,
-        rename,
-        accounts: owner,
-        dkim
-    }).into()
+        };
+        Some(
+            res.into_iter()
+                .map(|v| {
+                    let key = DkimKey::from_data(&v.private_key);
+                    Dkim {
+                        selector: v.selector,
+                        domain: domain.to_string(),
+                        key,
+                        active: v.active,
+                    }
+                })
+                .collect(),
+        )
+    } else {
+        None
+    };
+    (
+        actix_web::http::StatusCode::OK,
+        DomainIndex {
+            domain: domain.into(),
+            permissions,
+            rename,
+            accounts: owner,
+            dkim,
+        },
+    )
+        .into()
 }
-pub(crate) fn unauth(target: impl Into<Cow<'static, str>>) -> (actix_web::http::StatusCode, DomainBase<'static, &'static str>)  {
-    (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain: target.into(),
-        content: VIEW_DOMAIN_NO_PERM,
-    })
+pub(crate) fn unauth(
+    target: impl Into<Cow<'static, str>>,
+) -> (
+    actix_web::http::StatusCode,
+    DomainBase<'static, &'static str>,
+) {
+    (
+        actix_web::http::StatusCode::FORBIDDEN,
+        DomainBase {
+            domain: target.into(),
+            content: VIEW_DOMAIN_NO_PERM,
+        },
+    )
 }

@@ -1,24 +1,30 @@
-use std::collections::HashSet;
-use crate::rocket::content::admin::domain::unauth;
-use crate::rocket::messages::{DATABASE_ERROR, DELETE_DISABLED_NO_PERM, DELETE_SUBDOMAIN_NO_PERM, UNDELETE_DISABLED_NO_PERM};
-use crate::rocket::response::Return;
 use crate::rocket::auth::session::Session;
+use crate::rocket::content::admin::domain::unauth;
+use crate::rocket::messages::{
+    DATABASE_ERROR, DELETE_DISABLED_NO_PERM, DELETE_SUBDOMAIN_NO_PERM, UNDELETE_DISABLED_NO_PERM,
+};
+use crate::rocket::response::Return;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
+use std::collections::HashSet;
 
 mod private {
-    use std::collections::HashMap;
     use crate::serialization::map::{map_struct, HashMapField};
+    use std::collections::HashMap;
 
     #[derive(Debug, serde::Deserialize)]
     pub struct SelectSubdomains {
-        #[serde(flatten, deserialize_with = "crate::serialization::map::deserialize_hash_map_field")]
+        #[serde(
+            flatten,
+            deserialize_with = "crate::serialization::map::deserialize_hash_map_field"
+        )]
         pub domains: Domains,
     }
 
     map_struct!(Domains, "domains", i64, bool);
     impl Domains {
         pub fn get_enabled_ids(&self) -> impl Iterator<Item = i64> + use<'_> {
-            self.iter().filter_map(|(k, v)|if *v {Some(*k)} else {None})
+            self.iter()
+                .filter_map(|(k, v)| if *v { Some(*k) } else { None })
         }
     }
 }
@@ -35,33 +41,50 @@ pub async fn admin_domain_subdomains_delete(
         Some(v) => v,
     };
 
-
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: DELETE_SUBDOMAIN_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: DELETE_SUBDOMAIN_NO_PERM,
+            },
+        )
+    };
     let permissions = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
     };
-    if !permissions.admin() && !permissions.delete_subdomain(){
+    if !permissions.admin() && !permissions.delete_subdomain() {
         return no_perm(domain.into()).into();
     }
 
-    let db_error = |domain|(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR, DomainBase{
-        domain,
-        content: DATABASE_ERROR,
-    });
+    let db_error = |domain| {
+        (
+            actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
+            DomainBase {
+                domain,
+                content: DATABASE_ERROR,
+            },
+        )
+    };
 
     let pool = crate::get_db().await;
-    let domains = data.into_inner().domains.get_enabled_ids().collect::<Vec<_>>();
-    match sqlx::query!(r#"SELECT disable_subdomain($1, $2) as id"#,
+    let domains = data
+        .into_inner()
+        .domains
+        .get_enabled_ids()
+        .collect::<Vec<_>>();
+    match sqlx::query!(
+        r#"SELECT disable_subdomain($1, $2) as id"#,
         &domains,
         session.get_user_id()
-    ).fetch_all(&pool).await {
+    )
+    .fetch_all(&pool)
+    .await
+    {
         Ok(v) => {
             let domains = HashSet::from_iter(domains);
-            let processed_domains = v.into_iter().filter_map(|v|v.id).collect::<HashSet<_>>();
+            let processed_domains = v.into_iter().filter_map(|v| v.id).collect::<HashSet<_>>();
             if domains.len() != processed_domains.len() {
                 let not_recovered = domains.difference(&processed_domains).collect::<Vec<_>>();
                 let extra_recovered = processed_domains.difference(&domains).collect::<Vec<_>>();
@@ -73,13 +96,12 @@ pub async fn admin_domain_subdomains_delete(
                 }
             }
             Return::redirect_to(format!("/admin/{domain}/subdomains"))
-        },
+        }
         Err(err) => {
             log::error!("Error deleting subdomain: {err}");
             db_error(domain.into()).into()
         }
     }
-
 }
 #[actix_web::post("/admin/{domain}/subdomains/delete")]
 pub async fn admin_domain_subdomains_delete_post(
@@ -93,11 +115,15 @@ pub async fn admin_domain_subdomains_delete_post(
         Some(v) => v,
     };
 
-
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: DELETE_DISABLED_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: DELETE_DISABLED_NO_PERM,
+            },
+        )
+    };
     let permissions = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -106,20 +132,33 @@ pub async fn admin_domain_subdomains_delete_post(
         return no_perm(domain.into()).into();
     }
 
-    let db_error = |domain|(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR, DomainBase{
-        domain,
-        content: DATABASE_ERROR,
-    });
+    let db_error = |domain| {
+        (
+            actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
+            DomainBase {
+                domain,
+                content: DATABASE_ERROR,
+            },
+        )
+    };
 
     let pool = crate::get_db().await;
-    let domains = data.into_inner().domains.get_enabled_ids().collect::<Vec<_>>();
-    match sqlx::query!(r#"SELECT delete_subdomain($1, $2) as id"#,
+    let domains = data
+        .into_inner()
+        .domains
+        .get_enabled_ids()
+        .collect::<Vec<_>>();
+    match sqlx::query!(
+        r#"SELECT delete_subdomain($1, $2) as id"#,
         &domains,
         session.get_user_id()
-    ).fetch_all(&pool).await {
+    )
+    .fetch_all(&pool)
+    .await
+    {
         Ok(v) => {
             let domains = HashSet::from_iter(domains);
-            let processed_domains = v.into_iter().filter_map(|v|v.id).collect::<HashSet<_>>();
+            let processed_domains = v.into_iter().filter_map(|v| v.id).collect::<HashSet<_>>();
             if domains.len() != processed_domains.len() {
                 let not_recovered = domains.difference(&processed_domains).collect::<Vec<_>>();
                 let extra_recovered = processed_domains.difference(&domains).collect::<Vec<_>>();
@@ -131,13 +170,12 @@ pub async fn admin_domain_subdomains_delete_post(
                 }
             }
             Return::redirect_to(format!("/admin/{domain}/subdomains"))
-        },
+        }
         Err(err) => {
             log::error!("Error disabling subdomain: {err}");
             db_error(domain.into()).into()
         }
     }
-
 }
 #[actix_web::post("/admin/{domain}/subdomains/recover")]
 pub async fn admin_domain_subdomains_recover_post(
@@ -151,11 +189,15 @@ pub async fn admin_domain_subdomains_recover_post(
         Some(v) => v,
     };
 
-
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: UNDELETE_DISABLED_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: UNDELETE_DISABLED_NO_PERM,
+            },
+        )
+    };
     let permissions = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -164,20 +206,33 @@ pub async fn admin_domain_subdomains_recover_post(
         return no_perm(domain.into()).into();
     }
 
-    let db_error = |domain|(actix_web::http::StatusCode::INTERNAL_SERVER_ERROR, DomainBase{
-        domain,
-        content: DATABASE_ERROR,
-    });
+    let db_error = |domain| {
+        (
+            actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
+            DomainBase {
+                domain,
+                content: DATABASE_ERROR,
+            },
+        )
+    };
 
     let pool = crate::get_db().await;
-    let domains = data.into_inner().domains.get_enabled_ids().collect::<Vec<_>>();
-    match sqlx::query!(r#"SELECT recover_subdomain($1, $2) as id"#,
+    let domains = data
+        .into_inner()
+        .domains
+        .get_enabled_ids()
+        .collect::<Vec<_>>();
+    match sqlx::query!(
+        r#"SELECT recover_subdomain($1, $2) as id"#,
         &domains,
         session.get_user_id()
-    ).fetch_all(&pool).await {
+    )
+    .fetch_all(&pool)
+    .await
+    {
         Ok(v) => {
             let domains = HashSet::from_iter(domains);
-            let processed_domains = v.into_iter().filter_map(|v|v.id).collect::<HashSet<_>>();
+            let processed_domains = v.into_iter().filter_map(|v| v.id).collect::<HashSet<_>>();
             if domains.len() != processed_domains.len() {
                 let not_recovered = domains.difference(&processed_domains).collect::<Vec<_>>();
                 let extra_recovered = processed_domains.difference(&domains).collect::<Vec<_>>();
@@ -195,5 +250,4 @@ pub async fn admin_domain_subdomains_recover_post(
             db_error(domain.into()).into()
         }
     }
-
 }

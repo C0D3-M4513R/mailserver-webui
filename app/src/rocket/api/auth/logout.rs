@@ -8,7 +8,7 @@ pub async fn logout_post(req: actix_web::HttpRequest) -> Return {
         Some(v) => v,
         None => return ret,
     };
-    
+
     cookie.make_removal();
     ret.add_cookie(&cookie);
 

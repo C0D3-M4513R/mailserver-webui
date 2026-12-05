@@ -1,24 +1,37 @@
-use std::borrow::Cow;
+use crate::rocket::auth::session::Session;
 use crate::rocket::content::admin::domain::{domain_linklist, template, unauth};
 use crate::rocket::messages::{DATABASE_ERROR, VIEW_ADMIN_PANEL_DOMAIN_NO_PERM};
 use crate::rocket::response::Return;
-use crate::rocket::auth::session::Session;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
 use crate::SPECIAL_ROOT_DOMAIN_NAME;
+use std::borrow::Cow;
 
 #[actix_web::get("/admin/{domain}/subdomains")]
-pub async fn admin_domain_subdomains_get(session_ref: actix_web::web::ReqData<Option<Session>>, domain: actix_web::web::Path<String>) -> Return {
+pub async fn admin_domain_subdomains_get(
+    session_ref: actix_web::web::ReqData<Option<Session>>,
+    domain: actix_web::web::Path<String>,
+) -> Return {
     let domain = domain.into_inner();
     admin_domain_subdomains_get_impl(&*session_ref, domain, None).await
 }
 
-pub(in crate::rocket) async fn admin_domain_subdomains_get_impl(session: &Option<Session>, domain: String, error: Option<&str>) -> Return {
+pub(in crate::rocket) async fn admin_domain_subdomains_get_impl(
+    session: &Option<Session>,
+    domain: String,
+    error: Option<&str>,
+) -> Return {
     let session = match session {
-        None => return (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-            domain: domain.into(),
-            content: VIEW_ADMIN_PANEL_DOMAIN_NO_PERM,
-        }).into(),
-        Some(v) =>v,
+        None => {
+            return (
+                actix_web::http::StatusCode::FORBIDDEN,
+                DomainBase {
+                    domain: domain.into(),
+                    content: VIEW_ADMIN_PANEL_DOMAIN_NO_PERM,
+                },
+            )
+                .into()
+        }
+        Some(v) => v,
     };
     let permissions = match session.get_permissions().get(&domain) {
         None => return unauth(domain).into(),
@@ -26,10 +39,7 @@ pub(in crate::rocket) async fn admin_domain_subdomains_get_impl(session: &Option
     };
 
     if !permissions.admin() {
-        if
-        !permissions.view_domain() ||
-            !permissions.list_subdomain()
-        {
+        if !permissions.view_domain() || !permissions.list_subdomain() {
             return unauth(domain).into();
         }
     }
@@ -69,14 +79,17 @@ WHERE
     };
 
     let deleted_domains = if permissions.admin() || permissions.list_deleted() {
-        match sqlx::query!(r#"
+        match sqlx::query!(
+            r#"
 SELECT
     domains.id AS "id!",
     domains.name AS "name!"
 FROM flattened_domains domains
-WHERE $1 = ANY(domains.super) AND domains.deleted = true"#, permissions.domain_id())
-            .fetch_all(&db)
-            .await
+WHERE $1 = ANY(domains.super) AND domains.deleted = true"#,
+            permissions.domain_id()
+        )
+        .fetch_all(&db)
+        .await
         {
             Ok(v) => {
                 if v.is_empty() {
@@ -92,23 +105,36 @@ WHERE $1 = ANY(domains.super) AND domains.deleted = true"#, permissions.domain_i
                         Some(format!(r#"<tr><td><input class="domain-select" type="checkbox" name="domains[{id}]"/></td><td>{name}</td></tr>"#))
                     }).reduce(|a,b|format!("{a}{b}")).unwrap_or_default();
                     let delete = if permissions.admin() || permissions.delete_disabled() {
-                        format!(r#"<button type="submit" formaction="/api/admin/{domain}/subdomains/delete">Permanently Delete Selected Domains</button>"#)
-                    } else { String::new() };
+                        format!(
+                            r#"<button type="submit" formaction="/api/admin/{domain}/subdomains/delete">Permanently Delete Selected Domains</button>"#
+                        )
+                    } else {
+                        String::new()
+                    };
                     let undelete = if permissions.admin() || permissions.undelete() {
-                        format!(r#"<button type="submit" formaction="/api/admin/{domain}/subdomains/recover">Recover Selected Domains</button>"#)
-                    } else { String::new() };
-                    format!(r#"<h2>Disabled Subdomains</h2>
+                        format!(
+                            r#"<button type="submit" formaction="/api/admin/{domain}/subdomains/recover">Recover Selected Domains</button>"#
+                        )
+                    } else {
+                        String::new()
+                    };
+                    format!(
+                        r#"<h2>Disabled Subdomains</h2>
 <form method="POST" action="/api/admin/{domain}/subdomains">{undelete}{delete}<table>
     <tr><th>Selected</th><th>Sub-Domain</th></tr>
     {deleted_domains}
 </table></form>
-                    "#)
+                    "#
+                    )
                 }
-            },
+            }
             Err(err) => {
-
                 log::error!("Error fetching deleted domains: {err}");
-                const DISABLED_SUBDOMAINS_DB_ERROR:&str = const_format::concatcp!("<h2>Disabled Sub-Domains:</h2><p>", DATABASE_ERROR, "</p>");
+                const DISABLED_SUBDOMAINS_DB_ERROR: &str = const_format::concatcp!(
+                    "<h2>Disabled Sub-Domains:</h2><p>",
+                    DATABASE_ERROR,
+                    "</p>"
+                );
                 DISABLED_SUBDOMAINS_DB_ERROR.to_string()
             }
         }
@@ -117,19 +143,28 @@ WHERE $1 = ANY(domains.super) AND domains.deleted = true"#, permissions.domain_i
     };
 
     let new_subdomain = if permissions.admin() || permissions.create_subdomain() {
-        let domain = if domain == SPECIAL_ROOT_DOMAIN_NAME { String::new() } else { format!(".{domain}") };
-        format!(r#"<h2>Create new Subdomain:</h2>
+        let domain = if domain == SPECIAL_ROOT_DOMAIN_NAME {
+            String::new()
+        } else {
+            format!(".{domain}")
+        };
+        format!(
+            r#"<h2>Create new Subdomain:</h2>
 <form method="POST" action="/api/admin/{domain}/subdomains/create">
     <label>Name: <a><input type="text" pattern="[a-zA-Z0-9]+" name="name" />{domain}</a></label>
     <input type="submit" value="Add Subdomain" />
-</form>"#)
+</form>"#
+        )
     } else {
         String::new()
     };
 
     let header = domain_linklist(&session, &domain);
     let error = error.unwrap_or("");
-    Return::new(Some(Cow::Owned(template(&domain, format!(r#"
+    Return::new(Some(Cow::Owned(template(
+        &domain,
+        format!(
+            r#"
 {header}
 <div id="subdomain-mod-error">{error}</div>
 {new_subdomain}
@@ -147,7 +182,10 @@ WHERE $1 = ANY(domains.super) AND domains.deleted = true"#, permissions.domain_i
         {domains}
     </table>
 </form></td><td>{deleted_domains}</td></tr></table>
-        "#).as_str()))))
-        .override_status(actix_web::http::StatusCode::OK)
-        .override_content_type(actix_web::http::header::ContentType::html())
+        "#
+        )
+        .as_str(),
+    ))))
+    .override_status(actix_web::http::StatusCode::OK)
+    .override_content_type(actix_web::http::header::ContentType::html())
 }

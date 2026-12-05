@@ -1,36 +1,45 @@
-use std::borrow::Cow;
-use std::fmt::Display;
+use crate::rocket::auth::session::Session;
 use crate::rocket::content::admin::domain::{domain_linklist, template, unauth};
 use crate::rocket::messages::{DATABASE_ERROR, LIST_ACCOUNT_NO_PERM};
 use crate::rocket::response::Return;
-use crate::rocket::auth::session::Session;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
+use std::borrow::Cow;
+use std::fmt::Display;
 
 #[actix_web::get("/admin/{domain}/permissions")]
-pub async fn admin_domain_permissions_get(session_ref: actix_web::web::ReqData<Option<Session>>, domain: actix_web::web::Path<String>) -> Return {
+pub async fn admin_domain_permissions_get(
+    session_ref: actix_web::web::ReqData<Option<Session>>,
+    domain: actix_web::web::Path<String>,
+) -> Return {
     let domain = domain.into_inner();
     admin_domain_permissions_get_impl(&*session_ref, domain, None).await
 }
 
-pub(in crate::rocket) async fn admin_domain_permissions_get_impl(session: &Option<Session>, domain: String, error: Option<&str>) -> Return {
+pub(in crate::rocket) async fn admin_domain_permissions_get_impl(
+    session: &Option<Session>,
+    domain: String,
+    error: Option<&str>,
+) -> Return {
     let session = match session {
         None => return unauth(domain).into(),
         Some(v) => v,
     };
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: LIST_ACCOUNT_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: LIST_ACCOUNT_NO_PERM,
+            },
+        )
+    };
     let permissions = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
     };
 
     if !permissions.admin() {
-        if
-        !permissions.view_domain() ||
-            !permissions.list_accounts()
-        {
+        if !permissions.view_domain() || !permissions.list_accounts() {
             return no_perm(domain.into()).into();
         }
     }
@@ -127,7 +136,7 @@ WHERE domains.id = $1"#, permissions.domain_id())
         }
     };
 
-    let update_permissions = if permissions.admin() || permissions.manage_permissions(){
+    let update_permissions = if permissions.admin() || permissions.manage_permissions() {
         r#"<input type="hidden" name="_method" value="PUT" /><input type="submit" value="Update Selected Permissions" />"#
     } else {
         ""
@@ -172,24 +181,36 @@ WHERE domains.id = $1"#, permissions.domain_id())
         .override_content_type(actix_web::http::header::ContentType::html())
 }
 
-pub fn format_value(display: impl Display, name: impl Display, value: Option<bool>, current: bool, enabled: bool) -> String {
+pub fn format_value(
+    display: impl Display,
+    name: impl Display,
+    value: Option<bool>,
+    current: bool,
+    enabled: bool,
+) -> String {
     let v_value = match value {
         Some(true) => "true",
         Some(false) => "false",
         None => "null",
     };
-    let extra_disabled = if enabled { String::new() } else { format!(r#"<input type="hidden" name="{name}" value="{v_value}"/>"#) };
+    let extra_disabled = if enabled {
+        String::new()
+    } else {
+        format!(r#"<input type="hidden" name="{name}" value="{v_value}"/>"#)
+    };
     let enabled = if enabled { "" } else { "disabled" };
-    const SELECTED:&str = r#"selected="selected""#;
+    const SELECTED: &str = r#"selected="selected""#;
     let (v_true, v_false, v_null) = match value {
         Some(true) => (SELECTED, "", ""),
         Some(false) => ("", SELECTED, ""),
         None => ("", "", SELECTED),
     };
-    format!(r#"{extra_disabled}<label>{display}<select name="{name}" {enabled} >
+    format!(
+        r#"{extra_disabled}<label>{display}<select name="{name}" {enabled} >
     <option value="true" {v_true}>True</option>
     <option value="false" {v_false}>False</option>
     <option value="null" {v_null}>Inherited ({current})</option>
 </select></label>
-            "#)
+            "#
+    )
 }

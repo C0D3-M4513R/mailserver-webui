@@ -1,5 +1,5 @@
-use std::fmt::Display;
 use askama::{FastWritable, Template};
+use std::fmt::Display;
 
 #[derive(Template)]
 #[template(path = "authenticated/domain_base.html")]

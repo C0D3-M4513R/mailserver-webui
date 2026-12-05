@@ -1,6 +1,6 @@
-pub(super) mod check_password;
 mod bcrypt;
+pub(super) mod check_password;
+pub(super) mod permissions;
+pub(super) mod session;
 #[cfg(feature = "sha-crypt")]
 mod sha;
-pub(super) mod session;
-pub(super) mod permissions;

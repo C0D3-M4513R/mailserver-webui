@@ -1,19 +1,22 @@
 use crate::rocket::auth::permissions::UpdatePermissions;
-use crate::rocket::content::admin::domain::unauth;
+use crate::rocket::auth::session::Session;
 use crate::rocket::content::admin::domain::permissions::admin_domain_permissions_get_impl;
 use crate::rocket::content::admin::domain::subdomains::admin_domain_subdomains_get_impl;
-use crate::rocket::messages::{DATABASE_ERROR, DATABASE_PERMISSION_ERROR, MANAGE_PERMISSION_NO_PERM, MODIFY_DOMAIN_NO_PERM, SUBDOMAIN_INVALID_CHARS};
+use crate::rocket::content::admin::domain::unauth;
+use crate::rocket::messages::{
+    DATABASE_ERROR, DATABASE_PERMISSION_ERROR, MANAGE_PERMISSION_NO_PERM, MODIFY_DOMAIN_NO_PERM,
+    SUBDOMAIN_INVALID_CHARS,
+};
 use crate::rocket::response::Return;
-use crate::rocket::auth::session::Session;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
 
-mod private{
+mod private {
     #[derive(serde::Deserialize, serde::Serialize)]
-    pub struct RenameSubdomain{
+    pub struct RenameSubdomain {
         pub name: String,
     }
     #[derive(serde::Deserialize, serde::Serialize)]
-    pub struct AcceptsEmail{
+    pub struct AcceptsEmail {
         pub accepts_email: bool,
     }
 }
@@ -22,7 +25,7 @@ mod private{
 pub async fn admin_domain_name_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: actix_web::web::Form<private::RenameSubdomain>
+    data: actix_web::web::Form<private::RenameSubdomain>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {
@@ -30,10 +33,15 @@ pub async fn admin_domain_name_put(
         Some(v) => v,
     };
 
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: MODIFY_DOMAIN_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: MODIFY_DOMAIN_NO_PERM,
+            },
+        )
+    };
     let permission = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -42,20 +50,38 @@ pub async fn admin_domain_name_put(
         return no_perm(domain.into()).into();
     }
     if !data.name.is_ascii() {
-        return (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-            domain: domain.into(),
-            content: SUBDOMAIN_INVALID_CHARS,
-        }).into();
+        return (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain: domain.into(),
+                content: SUBDOMAIN_INVALID_CHARS,
+            },
+        )
+            .into();
     }
 
     let pool = crate::get_db().await;
-    match sqlx::query!("SELECT change_domain_name($1, $2, $3) as id", permission.domain_id(), data.name, session.get_user_id())
-    .fetch_optional(&pool).await.map(|v|v.map(|v|v.id).flatten()) {
-        Ok(Some(_)) => {},
-        Ok(None) => return (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-                domain: domain.into(),
-                content: DATABASE_PERMISSION_ERROR,
-            }).into(),
+    match sqlx::query!(
+        "SELECT change_domain_name($1, $2, $3) as id",
+        permission.domain_id(),
+        data.name,
+        session.get_user_id()
+    )
+    .fetch_optional(&pool)
+    .await
+    .map(|v| v.map(|v| v.id).flatten())
+    {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return (
+                actix_web::http::StatusCode::FORBIDDEN,
+                DomainBase {
+                    domain: domain.into(),
+                    content: DATABASE_PERMISSION_ERROR,
+                },
+            )
+                .into()
+        }
         Err(err) => {
             log::error!("Error changing domain name: {err}");
             return admin_domain_subdomains_get_impl(&*session_ref, domain, Some(DATABASE_ERROR))
@@ -71,7 +97,7 @@ pub async fn admin_domain_name_put(
 pub async fn admin_domain__accepts_email__put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: actix_web::web::Form<private::AcceptsEmail>
+    data: actix_web::web::Form<private::AcceptsEmail>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {
@@ -80,10 +106,15 @@ pub async fn admin_domain__accepts_email__put(
     };
     let pool = crate::get_db().await;
 
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: MODIFY_DOMAIN_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: MODIFY_DOMAIN_NO_PERM,
+            },
+        )
+    };
     let permission = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -92,13 +123,27 @@ pub async fn admin_domain__accepts_email__put(
         return no_perm(domain.into()).into();
     }
 
-    match sqlx::query!("SELECT change_domain_accepts_email($1, $2, $3) as id", permission.domain_id(), data.accepts_email, session.get_user_id())
-        .fetch_optional(&pool).await.map(|v|v.map(|v|v.id).flatten()) {
-        Ok(Some(_)) => {},
-        Ok(None) => return (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-                domain: domain.into(),
-                content: DATABASE_PERMISSION_ERROR,
-            }).into(),
+    match sqlx::query!(
+        "SELECT change_domain_accepts_email($1, $2, $3) as id",
+        permission.domain_id(),
+        data.accepts_email,
+        session.get_user_id()
+    )
+    .fetch_optional(&pool)
+    .await
+    .map(|v| v.map(|v| v.id).flatten())
+    {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return (
+                actix_web::http::StatusCode::FORBIDDEN,
+                DomainBase {
+                    domain: domain.into(),
+                    content: DATABASE_PERMISSION_ERROR,
+                },
+            )
+                .into()
+        }
         Err(err) => {
             log::error!("Error changing domain name: {err}");
             return admin_domain_subdomains_get_impl(&*session_ref, domain, Some(DATABASE_ERROR))
@@ -110,12 +155,11 @@ pub async fn admin_domain__accepts_email__put(
     Return::redirect_to(format!("/admin/{domain}"))
 }
 
-
 #[actix_web::post("/admin/{domain}/permissions")]
 pub async fn admin_domain_permissions_put(
     session_ref: actix_web::web::ReqData<Option<Session>>,
     domain: actix_web::web::Path<String>,
-    data: actix_web::web::Form<UpdatePermissions>
+    data: actix_web::web::Form<UpdatePermissions>,
 ) -> Return {
     let domain = domain.into_inner();
     let session = match &*session_ref {
@@ -123,10 +167,15 @@ pub async fn admin_domain_permissions_put(
         Some(v) => v,
     };
 
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: MANAGE_PERMISSION_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: MANAGE_PERMISSION_NO_PERM,
+            },
+        )
+    };
     let permission = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -136,8 +185,11 @@ pub async fn admin_domain_permissions_put(
     }
 
     let pool = crate::get_db().await;
-    match data.apply_perms(session.get_user_id(), permission.domain_id(), pool).await {
-        Ok(_) => {  },
+    match data
+        .apply_perms(session.get_user_id(), permission.domain_id(), pool)
+        .await
+    {
+        Ok(_) => {}
         Err(err) => {
             log::error!("Error applying account permissions: {err}");
             return admin_domain_permissions_get_impl(&*session_ref, domain, Some(DATABASE_ERROR))

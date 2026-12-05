@@ -1,13 +1,15 @@
-use crate::rocket::response::Return;
-use crate::rocket::content::admin::domain::unauth;
-use crate::rocket::content::admin::domain::subdomains::admin_domain_subdomains_get_impl;
-use crate::rocket::messages::{SUBDOMAIN_INVALID_CHARS, CREATE_SUBDOMAIN_NO_PERM, DATABASE_ERROR, DATABASE_PERMISSION_ERROR};
 use crate::rocket::auth::session::Session;
+use crate::rocket::content::admin::domain::subdomains::admin_domain_subdomains_get_impl;
+use crate::rocket::content::admin::domain::unauth;
+use crate::rocket::messages::{
+    CREATE_SUBDOMAIN_NO_PERM, DATABASE_ERROR, DATABASE_PERMISSION_ERROR, SUBDOMAIN_INVALID_CHARS,
+};
+use crate::rocket::response::Return;
 use crate::rocket::template::authenticated::domain_base::DomainBase;
 
-mod private{
+mod private {
     #[derive(serde::Deserialize, serde::Serialize)]
-    pub struct CreateSubdomain{
+    pub struct CreateSubdomain {
         pub name: String,
     }
 }
@@ -25,10 +27,15 @@ pub async fn admin_domain_subdomains_put(
     };
     let pool = crate::get_db().await;
 
-    let no_perm = |domain|(actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-        domain,
-        content: CREATE_SUBDOMAIN_NO_PERM,
-    });
+    let no_perm = |domain| {
+        (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain,
+                content: CREATE_SUBDOMAIN_NO_PERM,
+            },
+        )
+    };
     let permission = match session.get_permissions().get(&domain) {
         None => return no_perm(domain.into()).into(),
         Some(v) => v,
@@ -37,20 +44,37 @@ pub async fn admin_domain_subdomains_put(
         return no_perm(domain.into()).into();
     }
     if !data.name.is_ascii() {
-        return (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-            domain: domain.into(),
-            content: SUBDOMAIN_INVALID_CHARS,
-        }).into();
+        return (
+            actix_web::http::StatusCode::FORBIDDEN,
+            DomainBase {
+                domain: domain.into(),
+                content: SUBDOMAIN_INVALID_CHARS,
+            },
+        )
+            .into();
     }
 
-    match sqlx::query!("SELECT insert_subdomain($1::bigint, $2::text, $3::bigint) as id",
-        permission.domain_id(), data.name, session.get_user_id()
-    ).fetch_optional(&pool).await.map(|v|v.map(|v|v.id).flatten()) {
-        Ok(None) => return (actix_web::http::StatusCode::FORBIDDEN, DomainBase{
-            domain: domain.into(),
-            content: DATABASE_PERMISSION_ERROR,
-        }).into(),
-        Ok(Some(_)) => {},
+    match sqlx::query!(
+        "SELECT insert_subdomain($1::bigint, $2::text, $3::bigint) as id",
+        permission.domain_id(),
+        data.name,
+        session.get_user_id()
+    )
+    .fetch_optional(&pool)
+    .await
+    .map(|v| v.map(|v| v.id).flatten())
+    {
+        Ok(None) => {
+            return (
+                actix_web::http::StatusCode::FORBIDDEN,
+                DomainBase {
+                    domain: domain.into(),
+                    content: DATABASE_PERMISSION_ERROR,
+                },
+            )
+                .into()
+        }
+        Ok(Some(_)) => {}
         Err(err) => {
             log::error!("Error creating subdomain: {err}");
             return admin_domain_subdomains_get_impl(&*session_ref, domain, Some(DATABASE_ERROR))
