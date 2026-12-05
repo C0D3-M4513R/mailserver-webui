@@ -34,6 +34,7 @@
           pkg-config
           openssl
           systemd
+          zstd
           libgcc
         ];
 
@@ -49,6 +50,7 @@
 
           nativeBuildInputs = [
             pkgs.autoPatchelfHook
+						pkgs.pkg-config
           ];
 
           buildInputs = with pkgs; [
@@ -60,9 +62,9 @@
           # This can also be fixed by using oxalica/rust-overlay and specifying the rust-src extension
           # See https://discourse.nixos.org/t/rust-src-not-found-and-other-misadventures-of-developing-rust-on-nixos/11570/3?u=samuela. for more details.
           RUST_SRC_PATH = pkgs.rustPlatform.rustLibSrc;
-          PKG_CONFIG_PATH = "${pkgs.openssl.dev}/lib/pkgconfig";
           #LD_LIBRARY_PATH = libPath;
           OPENSSL_LIB_DIR = pkgs.openssl.out + "/lib";
+					ZSTD_SYS_USE_PKG_CONFIG = true;
 
           meta = {
 #            description = "A Discord Bot";
@@ -95,6 +97,7 @@
       in
       {
         packages = {
+        		default = package;
             "${manifest.name}" = package;
             "${manifest.name}-docker" = docker;
         };
